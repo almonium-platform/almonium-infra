@@ -104,6 +104,9 @@ services:
       # This host also serves the backend and both environments: an alignment on its
       # CPU must not take every core. Torch otherwise uses one thread per core.
       NLP_EMBEDDING_THREADS: "2"
+      # NumPy's OpenBLAS would spin a thread per core for the matching's small
+      # matrix products; one is as fast (measured) and leaves the cores alone.
+      OPENBLAS_NUM_THREADS: "1"
     volumes:
       - "{{ app_cfg.model_cache_root }}:/app/models"
     networks:
