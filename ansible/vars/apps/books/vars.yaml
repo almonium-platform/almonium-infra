@@ -8,7 +8,7 @@ shared:
 deployments:
   prod:
     hostname: "books.almonium.com"
-    almonium_api_url: "https://api.almonium.com/api/v1"
+    almonium_api_url: "https://api.almonium.com/v1"
     # Production is the end of the line: nothing is promoted out of it.
     promotion_targets: []
     # "local" embeds on this host's CPU; "modal" sends public text to a Modal GPU
@@ -32,7 +32,7 @@ deployments:
 
   staging:
     hostname: "staging.books.almonium.com"
-    almonium_api_url: "https://staging.api.almonium.com/api/v1"
+    almonium_api_url: "https://staging.api.almonium.com/v1"
     # Reviewed editions reach production only through staging.
     promotion_targets: ["prod"]
     embedding_backend: "modal"

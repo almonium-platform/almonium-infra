@@ -144,7 +144,7 @@ ships everything to the Grafana Cloud stack at <https://almonium.grafana.net>:
 - host metrics (CPU, memory, disk, network, pressure) and per-container CPU,
   memory, network and OOM events, trimmed to fit the free tier's 10k series;
 - the Almonium backend's Micrometer metrics, scraped over `proxy-net` from
-  `/api/v1/actuator/prometheus` on whichever slots are running. Traefik refuses
+  `/v1/actuator/prometheus` on whichever slots are running. Traefik refuses
   that path from outside the host (`*-metrics` router in the backend route);
 - RabbitMQ's built-in Prometheus plugin at `rabbitmq:15692`;
 - logs from Almonium's containers, the services it depends on (Traefik,
