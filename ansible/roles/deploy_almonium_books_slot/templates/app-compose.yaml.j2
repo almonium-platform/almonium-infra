@@ -85,6 +85,30 @@ services:
       - db-net
     restart: unless-stopped
 
+  # A reader waiting for a book (the processor's LIVE_QUEUE, "live"): the fetch and
+  # the steps up to readable text, nothing else, so the worker above never stands
+  # in front of them. One book at a time; about 0.7 GB with the language models loaded.
+  live:
+    image: "{{ deploy_image_reference }}"
+    container_name: "almonium_books_live_{{ deploy_environment }}_{{ deploy_slot }}"
+    command:
+      - celery
+      - -A
+      - almonium_book_processor.config
+      - worker
+      - --loglevel=INFO
+      - --concurrency=1
+      - --queues=live
+      - "--hostname=live@%h"
+    environment: *books-environment
+    volumes:
+      - "{{ app_cfg.media_root }}:/app/media"
+      - "{{ app_cfg.model_cache_root }}:/app/models"
+    networks:
+      - broker-net
+      - db-net
+    restart: unless-stopped
+
   # Offline sentence alignment only (the processor's SENTENCE_ALIGNMENT_QUEUE,
   # "alignment"): minutes per book, so it never holds the worker above.
   aligner:
