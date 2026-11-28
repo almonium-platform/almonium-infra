@@ -28,6 +28,10 @@ x-books-environment: &books-environment
 {% for target in app_cfg.promotion_targets %}
   ALMONIUM_BOOKS_PROMOTION_TOKEN_{{ target | upper }}: {{ almonium_shared.books.promotion_secrets[target] | to_json }}
 {% endfor %}
+  # Sync between environments (book processor docs/SYNC.md): a deployed environment pulls
+  # from its peers and never pushes; the laptop, which nobody can reach, pushes to both.
+  SYNC_PEERS: {{ (app_cfg.sync_peers | default([])) | join(',') | to_json }}
+  SYNC_PUSH: "false"
   DJANGO_SUPERUSER_USERNAME: {{ almonium_env.books.django.admin_username | to_json }}
   DJANGO_SUPERUSER_EMAIL: {{ almonium_env.books.django.admin_email | to_json }}
   DJANGO_SUPERUSER_PASSWORD: {{ almonium_env.books.django.admin_password | to_json }}
@@ -104,6 +108,26 @@ services:
     volumes:
       - "{{ app_cfg.media_root }}:/app/media"
       - "{{ app_cfg.model_cache_root }}:/app/models"
+    networks:
+      - broker-net
+      - db-net
+    restart: unless-stopped
+
+  # The sync loop: every 15 minutes a pass over SYNC_PEERS (book processor
+  # catalog/sync.py). Bundles are data; no model is called. A slot that is not live yet
+  # runs it too during a rollout; a pass already running for a peer is not started twice.
+  sync:
+    image: "{{ deploy_image_reference }}"
+    container_name: "almonium_books_sync_{{ deploy_environment }}_{{ deploy_slot }}"
+    command:
+      - python
+      - manage.py
+      - sync_peers
+      - --every
+      - "900"
+    environment: *books-environment
+    volumes:
+      - "{{ app_cfg.media_root }}:/app/media"
     networks:
       - broker-net
       - db-net

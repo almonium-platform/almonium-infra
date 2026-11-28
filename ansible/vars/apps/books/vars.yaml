@@ -9,8 +9,11 @@ deployments:
   prod:
     hostname: "books.almonium.com"
     almonium_api_url: "https://api.almonium.com/v1"
-    # Production is the end of the line: nothing is promoted out of it.
-    promotion_targets: []
+    # Staging is a target so production can sync with it: each pulls what the other
+    # changed (book processor docs/SYNC.md). Promotion by hand still goes staging → prod.
+    promotion_targets: ["staging"]
+    # The environments this one keeps its published library in step with, by pulling.
+    sync_peers: ["staging"]
     # "local" embeds on this host's CPU; "modal" sends public text to a Modal GPU
     # (book processor docs/MODAL.md), with the token in almonium_shared.books.modal. Both
     # environments share the workspace's free credits; each caps its own month at the
@@ -35,6 +38,7 @@ deployments:
     almonium_api_url: "https://staging.api.almonium.com/v1"
     # Reviewed editions reach production only through staging.
     promotion_targets: ["prod"]
+    sync_peers: ["prod"]
     embedding_backend: "modal"
     media_root: "/home/almonium/books/staging/media"
     model_cache_root: "/home/almonium/books/staging/models"

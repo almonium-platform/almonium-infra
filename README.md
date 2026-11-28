@@ -106,17 +106,24 @@ repositories can invoke the same server-side conventions.
   host-mounted paths.
 
 Almonium Books uses the existing PostgreSQL and RabbitMQ containers, with a
-separate logical database/user and vhost/user for each environment. Production
-contains the catalogue and is backed up. Staging is intentionally disposable,
-is not backed up, and should contain only the sample editions required for
-migration and processing experiments.
+separate logical database/user and vhost/user for each environment. Production's
+database is backed up daily (see PostgreSQL backups below); staging's is not.
+Neither environment's media directory (`/home/almonium/books/<environment>/media`,
+the uploaded source EPUBs) is backed up: a purged book's text can be restored
+from the database dump, its source file only from another environment's copy.
 
 Reviewed editions reach staging and production by promotion from another Books
 environment, never by reprocessing. Each environment accepts the promotion
 secret under `books.promotion_secrets.<environment>` in the shared Almonium
 vault; `promotion_targets` in `ansible/vars/apps/books/vars.yaml` says where an
-environment may push (staging to production, production nowhere). A laptop
-that promotes to staging carries staging's secret in its local `.env`.
+environment may push or pull (staging and production each name the other). A
+laptop that promotes carries the targets' secrets in its local `.env`.
+
+The published library is kept in step between the laptop, staging and
+production by the processor's sync (book processor `docs/SYNC.md`): each
+deployed slot runs a `sync` service that every 15 minutes pulls from the
+environments in its `sync_peers`, and a removal reaches the other copies a day
+after it was made. The laptop pushes to both, since neither can reach it.
 
 Audio clips for the dictionary live in one Cloudflare R2 bucket,
 `almonium-audio`, shared by production and staging: clips are immutable and
