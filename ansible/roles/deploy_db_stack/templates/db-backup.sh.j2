@@ -25,7 +25,11 @@ for db_name in "${databases[@]}"; do
     dump_path="$backup_dir/${db_name}_${timestamp}.dump"
     docker exec postgres pg_dump -U "$db_admin_user" -Fc -d "$db_name" > "$dump_path"
 
-    mapfile -t expired_dumps < <(find "$backup_dir" -maxdepth 1 -type f -name "${db_name}_*.dump" -printf '%T@ %p\\n' | sort -nr | awk -v keep="$local_retention" 'NR > keep {sub(/^[^ ]+ /, ""); print}')
+    # Only this database's own dumps: the name is followed by its timestamp's digits, so
+    # "almonium" does not also match almonium_books_* and almonium_staging_*. One line per
+    # dump, or the newest-first cut below sees a single line and never removes anything
+    # (it kept every dump from March to December 2026).
+    mapfile -t expired_dumps < <(find "$backup_dir" -maxdepth 1 -type f -name "${db_name}_[0-9]*.dump" -printf '%T@ %p\n' | sort -nr | awk -v keep="$local_retention" 'NR > keep {sub(/^[^ ]+ /, ""); print}')
     if [[ ${expired_dumps[0]+_} ]]; then
       rm -f -- "${expired_dumps[@]}"
     fi
