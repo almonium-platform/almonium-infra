@@ -17,3 +17,11 @@ bootstrap_docker_dns:
   - "1.1.1.1"
 bootstrap_docker_log_max_size: "10m"
 bootstrap_docker_log_max_files: "3"
+# Unused images younger than this stay for a rollback (the registry keeps every image).
+bootstrap_docker_image_keep_hours: 168
+# The host runs every environment of every project and had no swap: on 2026-12-01 a doubled
+# books deployment ran it out of memory and it froze instead of slowing down.
+bootstrap_swapfile_path: /swapfile
+bootstrap_swapfile_size_mb: 4096
+bootstrap_swappiness: 10
+bootstrap_journal_max_use: 500M

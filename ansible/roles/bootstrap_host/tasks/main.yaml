@@ -99,6 +99,7 @@
     dest: /etc/systemd/system/docker-cleanup.service
     mode: "0644"
   notify: Reload systemd
+  tags: [host_limits]
 
 - name: Install Docker cleanup timer
   ansible.builtin.template:
@@ -106,6 +107,7 @@
     dest: /etc/systemd/system/docker-cleanup.timer
     mode: "0644"
   notify: Reload systemd
+  tags: [host_limits]
 
 - name: Enable daily Docker cleanup timer
   ansible.builtin.systemd:
@@ -113,3 +115,81 @@
     enabled: true
     state: started
     daemon_reload: true
+  tags: [host_limits]
+
+- name: Check for the swap file
+  ansible.builtin.stat:
+    path: "{{ bootstrap_swapfile_path }}"
+  register: bootstrap_swapfile
+  tags: [host_limits]
+
+- name: Create the swap file
+  ansible.builtin.command: >-
+    fallocate -l {{ bootstrap_swapfile_size_mb }}M {{ bootstrap_swapfile_path }}
+  when: not bootstrap_swapfile.stat.exists
+  tags: [host_limits]
+
+- name: Restrict the swap file
+  ansible.builtin.file:
+    path: "{{ bootstrap_swapfile_path }}"
+    owner: root
+    group: root
+    mode: "0600"
+  tags: [host_limits]
+
+- name: Format the swap file
+  ansible.builtin.command: mkswap {{ bootstrap_swapfile_path }}
+  when: not bootstrap_swapfile.stat.exists
+  tags: [host_limits]
+
+- name: Keep the swap file on across reboots
+  ansible.posix.mount:
+    src: "{{ bootstrap_swapfile_path }}"
+    path: none
+    fstype: swap
+    opts: sw
+    state: present
+  tags: [host_limits]
+
+- name: Read active swap
+  ansible.builtin.command: swapon --show=NAME --noheadings
+  register: bootstrap_active_swap
+  changed_when: false
+  tags: [host_limits]
+
+- name: Turn the swap file on
+  ansible.builtin.command: swapon {{ bootstrap_swapfile_path }}
+  when: bootstrap_swapfile_path not in bootstrap_active_swap.stdout
+  tags: [host_limits]
+
+- name: Prefer memory over swap
+  ansible.posix.sysctl:
+    name: vm.swappiness
+    value: "{{ bootstrap_swappiness }}"
+    sysctl_file: /etc/sysctl.d/60-almonium-swap.conf
+    reload: true
+  tags: [host_limits]
+
+- name: Ensure journald drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    mode: "0755"
+  tags: [host_limits]
+
+- name: Cap the system journal
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/60-almonium-size.conf
+    content: |
+      [Journal]
+      SystemMaxUse={{ bootstrap_journal_max_use }}
+    mode: "0644"
+  register: bootstrap_journald_conf
+  tags: [host_limits]
+
+- name: Apply the journal cap
+  ansible.builtin.systemd:
+    name: systemd-journald
+    state: restarted
+  when: bootstrap_journald_conf.changed
+  tags: [host_limits]
