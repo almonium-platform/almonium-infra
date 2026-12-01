@@ -62,12 +62,23 @@
       register: color_file_content
       failed_when: false
 
+    # The live route decides: the slot traffic is on is never the target. A deploy cancelled
+    # after switching traffic leaves the color file pointing at the live slot and the old slot
+    # running beside it (2026-12-01); reading the route deploys over the old slot instead.
+    - name: Read live route
+      ansible.builtin.slurp:
+        src: "/home/almonium/traefik_dynamic/almonium-books-{{ deploy_environment }}.yaml"
+      register: live_route_content
+      failed_when: false
+
     - name: Select target and previous slots
       ansible.builtin.set_fact:
         deploy_slot: >-
-          {{ 'green' if
-             (color_file_content.content | default('') | b64decode) == 'green'
-             else 'blue' }}
+          {%- set route = live_route_content.content | default('') | b64decode -%}
+          {%- if ('_' ~ deploy_environment ~ '_green:') in route -%}blue
+          {%- elif ('_' ~ deploy_environment ~ '_blue:') in route -%}green
+          {%- elif (color_file_content.content | default('') | b64decode) == 'green' -%}green
+          {%- else -%}blue{%- endif -%}
 
     - name: Select previous slot
       ansible.builtin.set_fact:

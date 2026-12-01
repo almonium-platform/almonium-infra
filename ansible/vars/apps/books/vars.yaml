@@ -4,6 +4,15 @@ shared:
   # The GPUs the Modal embeddings app (book processor modal_apps/embeddings.py) is deployed
   # with, in its order of preference; the worker prices each call at the card that ran it.
   modal_embedding_gpus: "L4,A10,L40S"
+  # A ceiling per container, so one that runs away is killed and restarted by Docker instead
+  # of taking the shared host down with it (2026-12-01: a doubled deployment froze the host).
+  # Each sits at about 0.2 GB (app) and 0.6 GB (the workers) when idle.
+  memory_limits:
+    app: "1g"
+    worker: "2g"
+    live: "2g"
+    sync: "2g"
+    aligner: "2560m"
 
 deployments:
   prod:

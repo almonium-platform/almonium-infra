@@ -69,6 +69,7 @@ services:
       timeout: 3s
       retries: 5
     restart: unless-stopped
+    mem_limit: {{ books.shared.memory_limits.app | to_json }}
 
   worker:
     image: "{{ deploy_image_reference }}"
@@ -88,6 +89,7 @@ services:
       - broker-net
       - db-net
     restart: unless-stopped
+    mem_limit: {{ books.shared.memory_limits.worker | to_json }}
 
   # A reader waiting for a book (the processor's LIVE_QUEUE, "live"): the fetch and
   # the steps up to readable text, nothing else, so the worker above never stands
@@ -112,6 +114,7 @@ services:
       - broker-net
       - db-net
     restart: unless-stopped
+    mem_limit: {{ books.shared.memory_limits.live | to_json }}
 
   # The sync loop: every 15 minutes a pass over SYNC_PEERS (book processor
   # catalog/sync.py). Bundles are data; no model is called. A slot that is not live yet
@@ -132,6 +135,7 @@ services:
       - broker-net
       - db-net
     restart: unless-stopped
+    mem_limit: {{ books.shared.memory_limits.sync | to_json }}
 
   # Offline sentence alignment only (the processor's SENTENCE_ALIGNMENT_QUEUE,
   # "alignment"): minutes per book, so it never holds the worker above.
@@ -161,6 +165,7 @@ services:
       - broker-net
       - db-net
     restart: unless-stopped
+    mem_limit: {{ books.shared.memory_limits.aligner | to_json }}
 
 networks:
   proxy-net:
