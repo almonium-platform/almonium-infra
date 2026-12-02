@@ -125,6 +125,15 @@ deployed slot runs a `sync` service that every 15 minutes pulls from the
 environments in its `sync_peers`, and a removal reaches the other copies a day
 after it was made. The laptop pushes to both, since neither can reach it.
 
+Production's books stack also runs a `plans` worker and a `planner` loop
+(`deployments.prod.plans` in `ansible/vars/apps/books/vars.yaml`): the jobs
+that call the owner's Codex and Claude plans, on the sign-ins kept on the host
+under `~/.local/share/almonium-factory-pilot`, one job at a time. A deploy
+does not cut such a job off: the previous slot's `plans` container is told to
+stop and left to finish, for up to six hours, and removed when it exits. So
+one `almonium_books_plans_prod_<previous slot>` container outliving a deploy
+is expected, not a leftover slot; do not remove it by hand.
+
 Audio clips for the dictionary live in one Cloudflare R2 bucket,
 `almonium-audio`, shared by production and staging: clips are immutable and
 keyed by content, so the two environments never disagree about an object. The

@@ -180,11 +180,26 @@
         state: absent
       when: previous_slot != deploy_slot
 
-    - name: Remove previous plans containers
+    # The planner loop holds no work. The plans worker may be hours into a paid job: it is
+    # told to stop and left to finish, in the background, and removed when it exits. Until
+    # then it is the one container of the previous slot still running, on purpose; a deploy
+    # that needs that slot again before it is done removes it (role: "Clear a plans worker
+    # still finishing in the target slot") and its job goes back to the queue.
+    - name: Remove previous planner container
       community.docker.docker_container:
-        name: "almonium_books_{{ item }}_{{ deploy_environment }}_{{ previous_slot }}"
+        name: "almonium_books_planner_{{ deploy_environment }}_{{ previous_slot }}"
         state: absent
-      loop: ["plans", "planner"]
+      when: previous_slot != deploy_slot
+
+    - name: Let the previous plans worker finish its job, then remove it
+      ansible.builtin.shell: |
+        name="almonium_books_plans_{{ deploy_environment }}_{{ previous_slot }}"
+        docker inspect "$name" >/dev/null 2>&1 || exit 0
+        docker stop --time 21600 "$name"
+        docker rm "$name"
+      async: 22000
+      poll: 0
+      changed_when: true
       when: previous_slot != deploy_slot
 
     - name: Remove previous sync container

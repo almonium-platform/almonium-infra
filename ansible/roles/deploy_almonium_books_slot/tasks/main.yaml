@@ -79,6 +79,16 @@
     - "'already taken' not in superuser_result.stderr"
   no_log: true
 
+# The previous deploy may have left this slot's plans worker finishing a job (playbook:
+# "Let the previous plans worker finish its job"). Compose would wait out its six-hour stop
+# allowance before recreating it, so it is removed now; its job returns to the queue and
+# the new worker takes it.
+- name: Clear a plans worker still finishing in the target slot
+  community.docker.docker_container:
+    name: "almonium_books_plans_{{ deploy_environment }}_{{ deploy_slot }}"
+    state: absent
+    force_kill: true
+
 - name: Start web and worker services
   community.docker.docker_compose_v2:
     project_src: "/home/almonium/deploy_slots/{{ docker_compose_project_name }}/{{ deploy_slot }}"

@@ -180,6 +180,11 @@ services:
       - --concurrency=1
       - --queues=plans
       - "--hostname=plans-oci@%h"
+    # A job here is a whole chapter or a whole book on a plan: minutes to hours. Told to stop,
+    # the worker takes nothing new and finishes the job in hand (Celery's warm shutdown), and
+    # the deploy lets it: the playbook stops the previous slot's container in the background
+    # with this allowance. Six hours is what RabbitMQ allows one delivery (consumer_timeout).
+    stop_grace_period: 6h
     environment: &books-plans-environment
       <<: *books-environment
       HOME: {{ (app_cfg.plans.home ~ '/home') | to_json }}
