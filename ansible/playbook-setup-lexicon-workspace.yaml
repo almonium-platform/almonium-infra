@@ -50,6 +50,25 @@
         state: link
       loop: [wiktionary, out]
 
+    - name: Install Python's virtual environment support
+      ansible.builtin.apt:
+        name: python3-venv
+        state: present
+      become: true
+
+    # without that package `python3 -m venv` leaves a folder with no pip in it, which the next
+    # task would take for an environment
+    - name: Look for a usable virtual environment
+      ansible.builtin.stat:
+        path: "{{ lexicon_home }}/venv/bin/pip"
+      register: lexicon_pip
+
+    - name: Remove a virtual environment left half made
+      ansible.builtin.file:
+        path: "{{ lexicon_home }}/venv"
+        state: absent
+      when: not lexicon_pip.stat.exists
+
     - name: Install the scripts' Python packages
       ansible.builtin.pip:
         requirements: "{{ lexicon_home }}/almonium-be/scripts/lexicon_research/requirements.txt"
