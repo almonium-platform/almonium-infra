@@ -32,6 +32,30 @@ x-books-environment: &books-environment
   # from its peers and never pushes; the laptop, which nobody can reach, pushes to both.
   SYNC_PEERS: {{ (app_cfg.sync_peers | default([])) | join(',') | to_json }}
   SYNC_PUSH: "false"
+{% if app_cfg.plans is defined %}
+  # The owner's plans, signed in on this host (vars: deployments.<env>.plans). Every
+  # container gets the seats, because the seat decides which queue a job is sent to; only
+  # `plans` and `planner` have the programs mounted.
+  ADAPTATION_GENERATOR: {{ app_cfg.plans.adaptation_generator | to_json }}
+  GLOSS_WRITER: {{ app_cfg.plans.gloss_writer | to_json }}
+  DIFFICULTY_JUDGES: {{ app_cfg.plans.difficulty_judges | to_json }}
+  FIDELITY_AUDITORS: {{ app_cfg.plans.fidelity_auditors | to_json }}
+  CODEX_BINARY: {{ (app_cfg.plans.home ~ '/bin/codex') | to_json }}
+  CLAUDE_CODE_BINARY: {{ (app_cfg.plans.claude_bin_dir ~ '/claude') | to_json }}
+  CODEX_HOMES: {{ (app_cfg.plans.home ~ '/codex-home') | to_json }}
+  CLAUDE_CONFIG_DIRS: {{ (app_cfg.plans.home ~ '/claude-home') | to_json }}
+  # one call at a time, whatever the job
+  CODEX_WORKERS: "1"
+  CLAUDE_CODE_WORKERS: "1"
+  DIFFICULTY_JUDGE_WORKERS: "1"
+  FIDELITY_AUDIT_WORKERS: "1"
+  ADAPTATION_WRITE_WORKERS: "1"
+  FACTORY_ENABLED: "true"
+  FACTORY_MAX_PRODUCTIONS: "1"
+  FACTORY_LEVELS: {{ app_cfg.plans.factory_levels | to_json }}
+  # only the books readers opened here; the wanted queue stays the laptop's
+  FACTORY_WANTED_QUEUE: "false"
+{% endif %}
   DJANGO_SUPERUSER_USERNAME: {{ almonium_env.books.django.admin_username | to_json }}
   DJANGO_SUPERUSER_EMAIL: {{ almonium_env.books.django.admin_email | to_json }}
   DJANGO_SUPERUSER_PASSWORD: {{ almonium_env.books.django.admin_password | to_json }}
@@ -136,6 +160,60 @@ services:
       - db-net
     restart: unless-stopped
     mem_limit: {{ books.shared.memory_limits.sync | to_json }}
+
+{% if app_cfg.plans is defined %}
+  # The jobs that call a plan's CLI (the processor's PLAN_QUEUE, "plans"): one at a time.
+  # It runs as the host account that owns the sign-ins, which the CLIs refresh in place.
+  plans:
+    image: "{{ deploy_image_reference }}"
+    container_name: "almonium_books_plans_{{ deploy_environment }}_{{ deploy_slot }}"
+    user: {{ app_cfg.plans.user | to_json }}
+    command:
+      - celery
+      - -A
+      - almonium_book_processor.config
+      - worker
+      - --loglevel=INFO
+      - --concurrency=1
+      - --queues=plans
+      - "--hostname=plans-oci@%h"
+    environment: &books-plans-environment
+      <<: *books-environment
+      HOME: {{ (app_cfg.plans.home ~ '/home') | to_json }}
+      CODEX_HOME: {{ (app_cfg.plans.home ~ '/codex-home') | to_json }}
+      CLAUDE_CONFIG_DIR: {{ (app_cfg.plans.home ~ '/claude-home') | to_json }}
+      # the programs are mounted read-only; the owner updates them on the host
+      DISABLE_AUTOUPDATER: "1"
+    volumes: &books-plans-volumes
+      - "{{ app_cfg.media_root }}:/app/media"
+      - "{{ app_cfg.plans.home }}:{{ app_cfg.plans.home }}"
+      - "{{ app_cfg.plans.claude_bin_dir }}:{{ app_cfg.plans.claude_bin_dir }}:ro"
+      - "{{ app_cfg.plans.claude_install_dir }}:{{ app_cfg.plans.claude_install_dir }}:ro"
+    networks:
+      - broker-net
+      - db-net
+    restart: unless-stopped
+    mem_limit: {{ books.shared.memory_limits.plans | to_json }}
+
+  # Every 15 minutes: record each plan's meter, then one factory pass (report the books
+  # under way, start the next opened book if the plans have room). The laptop does the same
+  # with two systemd timers.
+  planner:
+    image: "{{ deploy_image_reference }}"
+    container_name: "almonium_books_planner_{{ deploy_environment }}_{{ deploy_slot }}"
+    user: {{ app_cfg.plans.user | to_json }}
+    command:
+      - sh
+      - -c
+      - "while true; do python manage.py plan_meter --record; python manage.py factory_tick; sleep 900; done"
+    environment: *books-plans-environment
+    volumes: *books-plans-volumes
+    networks:
+      - broker-net
+      - db-net
+    restart: unless-stopped
+    mem_limit: {{ books.shared.memory_limits.planner | to_json }}
+{% endif %}
 
   # Offline sentence alignment only (the processor's SENTENCE_ALIGNMENT_QUEUE,
   # "alignment"): minutes per book, so it never holds the worker above.

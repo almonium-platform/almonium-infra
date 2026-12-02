@@ -180,6 +180,13 @@
         state: absent
       when: previous_slot != deploy_slot
 
+    - name: Remove previous plans containers
+      community.docker.docker_container:
+        name: "almonium_books_{{ item }}_{{ deploy_environment }}_{{ previous_slot }}"
+        state: absent
+      loop: ["plans", "planner"]
+      when: previous_slot != deploy_slot
+
     - name: Remove previous sync container
       community.docker.docker_container:
         name: "almonium_books_sync_{{ deploy_environment }}_{{ previous_slot }}"

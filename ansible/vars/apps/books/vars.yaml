@@ -12,6 +12,8 @@ shared:
     worker: "2g"
     live: "2g"
     sync: "2g"
+    plans: "3g"
+    planner: "2g"
     aligner: "2560m"
 
 deployments:
@@ -31,6 +33,24 @@ deployments:
     # environments share the workspace's free credits; each caps its own month at the
     # processor's MODAL_MONTHLY_BUDGET_USD and Modal's $0 spend limit caps the sum.
     embedding_backend: "modal"
+    # The levels of the books readers open here are made here (2026-12-02), so they do not
+    # wait for the owner's laptop: a `plans` worker runs the jobs that call a plan's CLI and a
+    # `planner` loop reads the meters and starts the next book (book processor
+    # catalog/factory.py). The Codex and Claude programs and their sign-ins live on the host,
+    # put there by the owner (`codex login`, `claude auth login`), and are mounted in at their
+    # own paths. One job at a time, one call at a time: on 2026-12-01 about 28 Codex calls at
+    # once froze this host. Staging has none of this.
+    plans:
+      # the host account that owns the sign-ins, with the image's group so media can be read
+      user: "1002:10001"
+      home: "/home/almonium/.local/share/almonium-factory-pilot"
+      claude_bin_dir: "/home/almonium/.local/bin"
+      claude_install_dir: "/home/almonium/.local/share/claude"
+      adaptation_generator: "codex:gpt-6-astra"
+      gloss_writer: "codex:gpt-6-astra"
+      difficulty_judges: "claude-code:claude-opus-5-5,codex:gpt-6.1-sol"
+      fidelity_auditors: "claude-code:claude-opus-5-5,codex:gpt-6.1-sol:medium"
+      factory_levels: "B2,B1"
     media_root: "/home/almonium/books/prod/media"
     model_cache_root: "/home/almonium/books/prod/models"
     db:
