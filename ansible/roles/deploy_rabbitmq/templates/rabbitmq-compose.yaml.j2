@@ -2,6 +2,12 @@ services:
   rabbitmq:
     image: rabbitmq:4.1.0-management
     container_name: rabbitmq
+    # RabbitMQ keeps its users, vhosts and queues under its node name, rabbit@<hostname>.
+    # Docker gives a recreated container a new random hostname, so without this line every
+    # recreation starts an empty broker that refuses every application's login (2026-12-02:
+    # recreated at 21:36 UTC, all backends and book workers down). This is the hostname the
+    # data in the volume was written under since September 2026; do not change it.
+    hostname: "7166e40acf85"
     environment:
       RABBITMQ_DEFAULT_USER: "{{ rabbitmq_admin_user }}"
       RABBITMQ_DEFAULT_PASS: "{{ rabbitmq_admin_password }}"
