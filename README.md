@@ -193,9 +193,13 @@ an upsert, and resources stay editable in the UI; export UI edits back here):
   catches data that genuinely stops arriving.
 
 Synthetic Monitoring probes the public URLs from Frankfurt (and London for the
-production API): `api`, `almonium.com`, `books` and the staging API, about
-65k of the free tier's 100k monthly executions. The checks live in Grafana
-(Testing & synthetics > Synthetics), not in this repository.
+production API): `api`, `almonium.com`, `books`, the staging API and the
+famsub API (`api.famsub.almonium.com`, added 2026-12-02), about 74k of the free
+tier's 100k monthly executions. Checks labelled `env=prod` feed the critical
+"Public endpoint failing" alert. The checks live in Grafana (Testing &
+synthetics > Synthetics), not in this repository; the Editor service-account
+token can also manage them through the data-source proxy
+(`/api/datasources/proxy/uid/dg1nb0xt1d1xcc/sm/check/list`, `.../check/add`).
 
 PostgreSQL statistics come from Alloy's built-in collector, logged in as the
 role `monitoring` (`postgres_monitoring_role` in the DB vars). It holds
