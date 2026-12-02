@@ -26,6 +26,8 @@ services:
       - "traefik.http.routers.cosmos-router.entrypoints=websecure"
       - "traefik.http.routers.cosmos-router.tls.certresolver=porkbun"
       - "traefik.http.services.cosmos-svc.loadbalancer.server.port=8000"
+    # Peaked at ~0.56 GB over 30 days to 2026-12-02 (transcribing an episode).
+    mem_limit: 1g
     restart: unless-stopped
 
 networks:

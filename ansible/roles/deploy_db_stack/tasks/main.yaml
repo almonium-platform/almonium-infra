@@ -120,6 +120,14 @@
     group: root
     mode: "0600"
 
+- name: Ensure the directory Alloy reads host metrics from exists
+  ansible.builtin.file:
+    path: /var/lib/node-exporter-textfile
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Install database backup script
   ansible.builtin.template:
     src: db-backup.sh.j2

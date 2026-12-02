@@ -48,8 +48,14 @@ prometheus.exporter.unix "host" {
 
   set_collectors = [
     "cpu", "diskstats", "filesystem", "loadavg", "meminfo", "netdev",
-    "pressure", "stat", "time", "uname", "vmstat", "os",
+    "pressure", "stat", "time", "uname", "vmstat", "os", "textfile",
   ]
+
+  // Metrics that host jobs write as *.prom files: the database backup records
+  // its last success there (db_backup_last_success_timestamp_seconds).
+  textfile {
+    directory = "/host/root/var/lib/node-exporter-textfile"
+  }
 
   filesystem {
     fs_types_exclude     = "^(autofs|binfmt_misc|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|mqueue|nsfs|overlay|proc|pstore|rpc_pipefs|securityfs|squashfs|sysfs|tmpfs|tracefs)$"

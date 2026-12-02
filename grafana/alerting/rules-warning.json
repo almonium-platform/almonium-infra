@@ -214,7 +214,7 @@
           "datasourceUid": "grafanacloud-prom",
           "model": {
             "refId": "A",
-            "expr": "changes(container_start_time_seconds{name=~\"almonium.*|traefik_proxy|postgres|pgbouncer|rabbitmq|alloy\"}[30m])",
+            "expr": "changes(container_start_time_seconds{name=~\"almonium.*|famsub.*|secundor.*|cosmos|emby_server|traefik_proxy|postgres|pgbouncer|rabbitmq|alloy\"}[30m])",
             "instant": true,
             "range": false
           }
@@ -924,6 +924,192 @@
                   "type": "gt",
                   "params": [
                     0
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "alm-memory-low",
+      "title": "Host memory running low",
+      "condition": "C",
+      "for": "5m",
+      "noDataState": "OK",
+      "execErrState": "KeepLast",
+      "labels": {
+        "severity": "warning",
+        "project": "almonium"
+      },
+      "annotations": {
+        "summary": "Less than 20% memory available on the host.",
+        "description": "An early warning before the critical 8% alert. The host froze from overload on 2026-12-01. See Memory by container on the dashboard; a doubled deploy slot or a batch job is the usual cause.",
+        "runbook_url": "https://almonium.grafana.net/d/almonium-overview"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "min(node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)",
+            "instant": true,
+            "range": false
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last"
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "lt",
+                  "params": [
+                    0.2
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "alm-memory-pressure",
+      "title": "Host stalling on memory",
+      "condition": "C",
+      "for": "5m",
+      "noDataState": "OK",
+      "execErrState": "KeepLast",
+      "labels": {
+        "severity": "warning",
+        "project": "almonium"
+      },
+      "annotations": {
+        "summary": "Processes on the host spent over 20% of the last 5 minutes waiting for memory.",
+        "description": "The kernel's memory pressure (PSI): the host is swapping or reclaiming hard even if available memory looks fine. The week to 2026-12-02 peaked at 9%.",
+        "runbook_url": "https://almonium.grafana.net/d/almonium-overview"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "max(rate(node_pressure_memory_waiting_seconds_total[5m]))",
+            "instant": true,
+            "range": false
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last"
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0.2
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "alm-backup-stale",
+      "title": "Database backup overdue",
+      "condition": "C",
+      "for": "0s",
+      "noDataState": "Alerting",
+      "execErrState": "KeepLast",
+      "labels": {
+        "severity": "warning",
+        "project": "almonium"
+      },
+      "annotations": {
+        "summary": "The nightly database backup has not succeeded for over 26 hours.",
+        "description": "db-backup.timer runs at about 03:20 UTC. Check `systemctl status db-backup.service` and `journalctl -u db-backup.service` on the host. No data also alerts: the metric file is /var/lib/node-exporter-textfile/db_backup.prom.",
+        "runbook_url": "https://almonium.grafana.net/d/almonium-overview"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "(time() - max(db_backup_last_success_timestamp_seconds)) / 3600",
+            "instant": true,
+            "range": false
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last"
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    26
                   ]
                 }
               }

@@ -29,6 +29,8 @@ services:
       - proxy-net
       - broker-net
       - db-net
+    # Peaked at ~0.8 GB over 30 days to 2026-12-02.
+    mem_limit: 1536m
     restart: unless-stopped
 
 volumes:

@@ -45,3 +45,8 @@ restic forget --prune \
   --keep-daily {{ db_backup_config.retention.keep_daily }} \
   --keep-weekly {{ db_backup_config.retention.keep_weekly }} \
   --keep-monthly {{ db_backup_config.retention.keep_monthly }}
+
+# Alloy reads this file (textfile collector); Grafana alerts when it grows stale.
+metrics_file=/var/lib/node-exporter-textfile/db_backup.prom
+printf '# HELP db_backup_last_success_timestamp_seconds When the nightly database backup last finished.\n# TYPE db_backup_last_success_timestamp_seconds gauge\ndb_backup_last_success_timestamp_seconds %s\n' "$(date +%s)" > "$metrics_file.tmp"
+mv "$metrics_file.tmp" "$metrics_file"

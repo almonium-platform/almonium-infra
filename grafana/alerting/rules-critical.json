@@ -326,7 +326,7 @@
       },
       "annotations": {
         "summary": "Less than 8% memory available on the host.",
-        "description": "The host has no swap, so the kernel will start killing containers. See Memory by container on the dashboard.",
+        "description": "The 4 GB swap file is filling and the kernel will start killing containers. See Memory by container on the dashboard.",
         "runbook_url": "https://almonium.grafana.net/d/almonium-overview"
       },
       "data": [

@@ -11,6 +11,8 @@ services:
     volumes:
       - /var/lib/emby:/config
       - /home/almonium/media:/media
+    # Peaked at ~0.4 GB over 30 days to 2026-12-02; transcoding needs the headroom.
+    mem_limit: 1536m
     restart: unless-stopped
     labels:
       - "traefik.enable=true"
