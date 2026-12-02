@@ -19,6 +19,8 @@ bootstrap_docker_log_max_size: "10m"
 bootstrap_docker_log_max_files: "3"
 # Unused images younger than this stay for a rollback (the registry keeps every image).
 bootstrap_docker_image_keep_hours: 168
+# Beyond the age rule: the newest images kept per repository (every deploy pulls one).
+bootstrap_docker_images_kept_per_repository: 3
 # The host runs every environment of every project and had no swap: on 2026-12-01 a doubled
 # books deployment ran it out of memory and it froze instead of slowing down.
 bootstrap_swapfile_path: /swapfile

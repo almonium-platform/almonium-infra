@@ -7,4 +7,5 @@ Requires=docker.service
 Type=oneshot
 ExecStart=/usr/bin/docker container prune --force --filter until=168h
 ExecStart=/usr/bin/docker image prune --all --force --filter until={{ bootstrap_docker_image_keep_hours }}h
+ExecStart=/usr/local/sbin/docker-image-keep-newest
 ExecStart=/usr/bin/docker builder prune --all --force

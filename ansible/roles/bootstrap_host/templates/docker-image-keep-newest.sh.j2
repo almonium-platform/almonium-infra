@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Keep the {{ bootstrap_docker_images_kept_per_repository }} newest images of each repository,
+# and every image a container uses; remove the rest, whatever their age. Every deploy pulls a
+# new image (0.6-0.8 GB for the book processor) and the registry keeps every version, so a
+# rollback never needs more than the last few here. DRY_RUN=1 lists what it would remove.
+set -euo pipefail
+
+keep={{ bootstrap_docker_images_kept_per_repository }}
+# a container may name an image already gone; that must not stop the script (set -e)
+in_use="$(docker ps -a --format '{{ '{{' }}.Image{{ '}}' }}' | xargs -r docker image inspect --format '{{ '{{' }}.Id{{ '}}' }}' 2>/dev/null | sort -u || true)"
+
+docker images --format '{{ '{{' }}.Repository{{ '}}' }} {{ '{{' }}.ID{{ '}}' }} {{ '{{' }}.CreatedAt{{ '}}' }}' \
+  | grep -v '^<none> ' \
+  | sort -k1,1 -k3,4r \
+  | awk -v keep="$keep" '{ n[$1]++; if (n[$1] > keep) print $2 }' \
+  | sort -u \
+  | while read -r short_id; do
+      full_id="$(docker image inspect --format '{{ '{{' }}.Id{{ '}}' }}' "$short_id")"
+      if ! grep -qx "$full_id" <<<"$in_use"; then
+        if [[ "${DRY_RUN:-0}" == 1 ]]; then
+          echo "would remove $short_id"
+        else
+          docker image rm --force "$short_id" >/dev/null 2>&1 && echo "removed $short_id" || true
+        fi
+      fi
+    done

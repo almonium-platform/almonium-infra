@@ -93,6 +93,13 @@
     state: present
   loop: "{{ bootstrap_docker_networks }}"
 
+- name: Install the keep-newest-images script
+  ansible.builtin.template:
+    src: docker-image-keep-newest.sh.j2
+    dest: /usr/local/sbin/docker-image-keep-newest
+    mode: "0755"
+  tags: [host_limits]
+
 - name: Install Docker cleanup service
   ansible.builtin.template:
     src: docker-cleanup.service.j2
