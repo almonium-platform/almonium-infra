@@ -171,9 +171,10 @@ an upsert, and resources stay editable in the UI; export UI edits back here):
   PostgreSQL (connections, sizes, transactions, oldest open transaction, cache
   hits, deadlocks), host, per-container memory/CPU/restarts, RabbitMQ queues
   and dead letters, and outside-in uptime with TLS expiry;
-- `alerting/`: 22 rules in folder Almonium (critical: prod backend down,
-  public endpoint failing, telemetry silent, 5xx rate, disk, memory,
-  PostgreSQL down; warning: error logs, OOM kills, crash loops, heap, DB pool
+- `alerting/`: 25 rules in folder Almonium (critical: prod backend down,
+  public endpoint failing, telemetry silent, 5xx rate, disk, memory under 8%,
+  PostgreSQL down; warning: memory under 20%, memory pressure, backup overdue,
+  error logs, OOM kills, crash loops, heap, DB pool
   waits, dead letters, backlog, missing consumers, RabbitMQ alarms, TLS expiry,
   staging down, PostgreSQL connections, long transactions, deadlocks), sent
   by email to tech@almonium.com (critical repeats every 2 h, warnings 12 h). A rule
@@ -216,6 +217,11 @@ four weekly, and three monthly remote snapshots. Three months is a promise, not
 a default: the public account-deletion page and the Privacy Policy tell users a
 deleted account leaves the backups within 90 days. With three monthly
 snapshots it is gone from all of them within about 62 days. Raising `keep_monthly` means changing those pages first.
+
+Each successful run writes `db_backup_last_success_timestamp_seconds` to
+`/var/lib/node-exporter-textfile/db_backup.prom`; Alloy's textfile collector
+ships it, and "Database backup overdue" fires when it is over 26 hours old or
+missing.
 
 To inspect or force a backup on the DB host:
 
