@@ -8,6 +8,7 @@ services:
       CONTEXT_PATH: "{{ fam_sub.shared.context_path }}"
 
       SPRING_PROFILE: "{{ app_cfg.spring_profile }}"
+      JAVA_TOOL_OPTIONS: "{{ fam_sub.shared.jvm_options }}"
 
       DB_NAME: "{{ app_cfg.db.name }}"
       DB_HOST: "{{ platform.db.host }}"
@@ -49,6 +50,7 @@ services:
       timeout: 3s
       retries: 3
 
+    mem_limit: {{ fam_sub.shared.memory_limit | to_json }}
     restart: unless-stopped
 
 networks:

@@ -8,6 +8,7 @@ services:
       CONTEXT_PATH: "{{ almonium.shared.context_path }}"
 
       SPRING_PROFILE: "{{ app_cfg.spring_profile }}"
+      JAVA_TOOL_OPTIONS: "{{ almonium.shared.jvm_options }}"
 
       DB_NAME: "{{ app_cfg.db.name }}"
       DB_HOST: "{{ platform.db.host }}"
@@ -69,6 +70,7 @@ services:
       timeout: 3s
       retries: 3
 
+    mem_limit: {{ almonium.shared.memory_limit | to_json }}
     restart: unless-stopped
 
 networks:

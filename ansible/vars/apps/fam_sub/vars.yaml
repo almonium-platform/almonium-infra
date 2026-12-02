@@ -2,6 +2,10 @@ shared:
   local_port: "8080"
   debug_port: "5005"
   context_path: "/v1"
+  # The JVM would otherwise size its heap from the whole host (6 GB of 24). The app
+  # sits at ~0.5 GB in total (Grafana, 14 days to 2026-12-02).
+  jvm_options: "-Xmx384m -XX:+ExitOnOutOfMemoryError"
+  memory_limit: "768m"
   google_client_id: "28756406725-fq5eh5ns953mjjqtsdm9h14ma7efrlv3.apps.googleusercontent.com"
 
 deployments:

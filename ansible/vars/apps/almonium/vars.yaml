@@ -2,6 +2,12 @@ shared:
   local_port: "8080"
   debug_port: "5005"
   context_path: "/v1"
+  # The JVM would otherwise size its heap from the whole host (6 GB of 24) and the
+  # container could take that much. Live data after GC peaked at ~600 MB (Grafana,
+  # jvm_gc_live_data_size_bytes, 14 days to 2026-12-02); the cap leaves ~0.7 GB for
+  # metaspace, threads and buffers.
+  jvm_options: "-Xmx1280m -XX:+ExitOnOutOfMemoryError"
+  memory_limit: "2g"
   # Cloudflare R2, S3-compatible. One bucket for prod and staging; see the shared vault schema.
   audio:
     s3:
