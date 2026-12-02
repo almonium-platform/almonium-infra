@@ -36,6 +36,9 @@ x-books-environment: &books-environment
   # The owner's plans, signed in on this host (vars: deployments.<env>.plans). Every
   # container gets the seats, because the seat decides which queue a job is sent to; only
   # `plans` and `planner` have the programs mounted.
+  # the plans signed in here: a seat on one not named is refused, and a step that names a
+  # model alone runs on the plan that serves it instead of the API (processor ai/gateway.py)
+  AI_PLANS: {{ app_cfg.plans.ai_plans | to_json }}
   ADAPTATION_GENERATOR: {{ app_cfg.plans.adaptation_generator | to_json }}
   GLOSS_WRITER: {{ app_cfg.plans.gloss_writer | to_json }}
   DIFFICULTY_JUDGES: {{ app_cfg.plans.difficulty_judges | to_json }}

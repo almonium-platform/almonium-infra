@@ -46,6 +46,7 @@ deployments:
       home: "/home/almonium/.local/share/almonium-factory-pilot"
       claude_bin_dir: "/home/almonium/.local/bin"
       claude_install_dir: "/home/almonium/.local/share/claude"
+      ai_plans: "codex,claude-code"
       adaptation_generator: "codex:gpt-6-astra"
       gloss_writer: "codex:gpt-6-astra"
       difficulty_judges: "claude-code:claude-opus-5-5,codex:gpt-6.1-sol"
