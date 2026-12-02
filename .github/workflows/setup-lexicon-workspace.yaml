@@ -1,0 +1,35 @@
+name: Set Up Lexicon Workspace
+
+# The dictionary's workspace on the host: the backend's writer scripts, their Python and the
+# Wiktionary index. Run by hand after the scripts or the word lists changed; a first run builds
+# the index, which takes most of an hour.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'ansible/playbook-setup-lexicon-workspace.yaml'
+      - '.github/workflows/setup-lexicon-workspace.yaml'
+
+concurrency:
+  group: setup-lexicon-workspace
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Run Ansible Playbook
+        uses: dawidd6/action-ansible-playbook@3363d6aa333ecb41ef01579bc5eb4412b3d6802f # v5
+        with:
+          playbook: playbook-setup-lexicon-workspace.yaml
+          directory: ansible
+          key: ${{ secrets.CLOUD_KEY }}
+          known_hosts: ${{ secrets.CLOUD_KNOWN_HOSTS }}
+          options: |
+            -i inventory/hosts.ini
+            --limit almonium

@@ -134,6 +134,14 @@ stop and left to finish, for up to six hours, and removed when it exits. So
 one `almonium_books_plans_prod_<previous slot>` container outliving a deploy
 is expected, not a leftover slot; do not remove it by hand.
 
+The dictionary's workspace on the host is `/home/almonium/lexicon`, set up by
+`ansible/playbook-setup-lexicon-workspace.yaml` (workflow "Set Up Lexicon
+Workspace", run by hand after the backend's writer scripts or word lists
+changed): the backend repository's scripts, their Python, the Wiktionary index
+(built there from kaikki.org when a language has none) and `data/out`, the
+master copy of every written entry. `data/out` is paid data, in no repository
+and not yet in any backup.
+
 Audio clips for the dictionary live in one Cloudflare R2 bucket,
 `almonium-audio`, shared by production and staging: clips are immutable and
 keyed by content, so the two environments never disagree about an object. The

@@ -1,0 +1,84 @@
+# The dictionary's workspace on the host: what an entry writer needs beside a model.
+#
+# The writers are scripts of the backend repository (scripts/lexicon_research). They read the
+# word lists kept in that repository and two folders that are in no repository: the Wiktionary
+# index, which keeps an inflected form from being bought as a headword, and `out`, every entry
+# written so far, which keeps a word from being bought twice. This host holds the master copy
+# of `out` (the owner, 3 December 2026). It is paid data that nothing can rebuild: this playbook
+# never touches what is in it, and no backup of it exists yet (the database backup does not cover it).
+#
+#   /home/almonium/lexicon/almonium-be       the backend repository at `lexicon_scripts_ref`
+#   /home/almonium/lexicon/venv              Python for the scripts
+#   /home/almonium/lexicon/data/wiktionary   the index, built here from kaikki.org when missing
+#   /home/almonium/lexicon/data/out          the written entries
+#
+# Run again whenever the scripts or the word lists changed: it only moves the checkout, and
+# builds the index for a language that has none. It starts no writer and calls no model.
+- name: Set up the dictionary workspace
+  hosts: almonium
+  vars:
+    lexicon_home: /home/almonium/lexicon
+    lexicon_scripts_ref: develop
+    # the languages entries are written for
+    lexicon_languages: [en, de, fr, es, it, pt]
+
+  tasks:
+    - name: Create the workspace folders
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ lexicon_home }}"
+        - "{{ lexicon_home }}/data"
+        - "{{ lexicon_home }}/data/wiktionary"
+        - "{{ lexicon_home }}/data/out"
+
+    - name: Check out the backend repository for its dictionary scripts
+      ansible.builtin.git:
+        repo: https://github.com/almonium-platform/almonium-be.git
+        dest: "{{ lexicon_home }}/almonium-be"
+        version: "{{ lexicon_scripts_ref }}"
+        depth: 1
+        force: true
+
+    # the scripts look for both folders beside themselves; neither is in the repository
+    - name: Point the scripts at the data folders
+      ansible.builtin.file:
+        src: "{{ lexicon_home }}/data/{{ item }}"
+        dest: "{{ lexicon_home }}/almonium-be/scripts/lexicon_research/{{ item }}"
+        state: link
+      loop: [wiktionary, out]
+
+    - name: Install the scripts' Python packages
+      ansible.builtin.pip:
+        requirements: "{{ lexicon_home }}/almonium-be/scripts/lexicon_research/requirements.txt"
+        virtualenv: "{{ lexicon_home }}/venv"
+        virtualenv_command: python3 -m venv
+
+    # One language at a time, at the lowest priority: the build streams kaikki.org's extract of
+    # the English Wiktionary (English alone is 3.4 GB) and keeps a line a spelling. This host
+    # also serves production.
+    - name: Build the Wiktionary index of each language that has none
+      ansible.builtin.command:
+        cmd: >-
+          nice -n 19 {{ lexicon_home }}/venv/bin/python
+          scripts/lexicon_research/lemma_index.py --langs {{ item }}
+        chdir: "{{ lexicon_home }}/almonium-be"
+        creates: "{{ lexicon_home }}/data/wiktionary/{{ item }}.tsv"
+      loop: "{{ lexicon_languages }}"
+      async: 5400
+      poll: 30
+
+    - name: Read what the workspace holds
+      ansible.builtin.shell: |
+        cd {{ lexicon_home }}
+        git -C almonium-be log -1 --format='scripts at %h (%cs)'
+        du -sh data/wiktionary data/out | tr '\n' ' '
+        ls data/wiktionary | tr '\n' ' '
+      register: lexicon_workspace
+      changed_when: false
+
+    - name: Show what the workspace holds
+      ansible.builtin.debug:
+        var: lexicon_workspace.stdout_lines
