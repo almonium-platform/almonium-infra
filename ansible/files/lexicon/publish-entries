@@ -65,6 +65,16 @@ def counts(output):
     return 0, 0, 0, 0, (lines[-1] if lines else "no output")[:300]
 
 
+def refused_before(target):
+    """How many entries this backend refused in the last whole pass: they are sent again each time."""
+    name = re.sub(r"[^a-z0-9]+", "-", BACKENDS[target].lower().split("://")[-1]).strip("-")
+    path = HOME / "data" / "out" / "lexicon-s4" / "_published" / f"{name}.refused.json"
+    try:
+        return len(json.loads(path.read_text()))
+    except (OSError, json.JSONDecodeError):
+        return 0
+
+
 def publish(target, languages, changed_only):
     """One publish to a backend: (accepted, rejected, whole batches failed, skipped, last line)."""
     web = web_container(target)
@@ -110,11 +120,14 @@ def main():
     failed = False
     if new_entries:
         for target in ("staging", "prod"):
+            known = refused_before(target)
             accepted, rejected, batches, skipped, line = publish(target, "", changed_only=True)
             print(f"{target}: {line}; {skipped} unchanged, not sent")
-            usable = batches == 0 and (accepted > 0 or rejected == 0)
+            # the entries a backend refuses stay refused and are sent again each pass; that is not
+            # a backend that cannot read: nothing taken and more refused than before is
+            usable = batches == 0 and (accepted > 0 or rejected <= known)
             failed = failed or not usable
-            if accepted or rejected or batches:
+            if accepted or batches or not usable:
                 tell(page, {"target": target, "status": "succeeded" if usable else "failed", "accepted": accepted,
                             "rejected": rejected, "last_line": f"{line}; {skipped} unchanged, not sent"})
             if not usable:
