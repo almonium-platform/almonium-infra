@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Put the dictionary's new entries into the one dictionary both backends read, by itself.
+"""Put the dictionary's new entries into the dictionary service, by itself.
 
 The written entries are files (the almonium-lexicon-data repository, synced here every five
 minutes). A backend serves them from its own database, which a publish pass fills: the free
@@ -8,8 +8,9 @@ in data/out/lexicon-s4), and publish_entries.py sends them. A timer runs this ev
 
 - nothing is done unless the entries changed since the last pass, or a pass was asked for on
   production's books dashboard;
-- they go to production's API only: staging reads the same tables and must not be written
-  through (the backend's docs/LEXICON.md, "One dictionary for both environments");
+- they go to one place, the dictionary service (lexicon.almonium.com), which production and
+  staging both ask; no backend holds a dictionary any more. The page still calls that target
+  "prod", the name it had when production's backend held it;
 - the index of spellings (publish_spellings.py, five million rows, some minutes) is sent when
   the Wiktionary index on this host changed, not on every pass;
 - only entries a backend has not taken yet, or that changed, are sent (--changed-only); a pass
@@ -31,7 +32,7 @@ CHECKOUT = HOME / "almonium-be"
 PYTHON = str(HOME / "venv" / "bin" / "python")
 DATA_GIT = HOME / "almonium-lexicon-data" / ".git"
 STATE = HOME / "data" / "publish-state.json"
-BACKENDS = {"prod": "https://api.almonium.com/v1"}
+BACKENDS = {"prod": "https://lexicon.almonium.com/v1"}
 INDEX = HOME / "data" / "wiktionary"
 SPELLINGS = HOME / "data" / "spellings-state.json"
 
