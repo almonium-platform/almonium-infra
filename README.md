@@ -155,8 +155,14 @@ themselves: `almonium-lexicon-publish.timer` runs
 `ansible/files/lexicon/publish-entries` every five minutes, which
 ingests, sends staging and then production what each has not taken yet, and
 reports each pass to production's books dashboard. The ids of word senses
-live in `/home/almonium/lexicon/data/out/lexicon-s4` on this host only; it is
-in no repository and no backup yet.
+live in the clean entries, `/home/almonium/lexicon/data/out/lexicon-s4`, which
+are in the entries' repository since 3 December 2026.
+
+A broken entry is mended by the machine that wrote it. On this host
+`almonium-lexicon-repair.timer` runs `ansible/files/lexicon/repair-entries`
+every ten minutes: the backend's `repair_v4.py`, at most 20 paid calls a run
+and 100 a day, asked through production's `asks` container like the writers'
+calls. The sync shares no entry that still waits for a mend.
 
 The written entries reach the host and leave it through the private
 `almonium-lexicon-data` repository, synced every five minutes

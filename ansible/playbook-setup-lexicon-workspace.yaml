@@ -171,6 +171,8 @@
         - almonium-lexicon-data-sync.timer
         - almonium-lexicon-publish.service
         - almonium-lexicon-publish.timer
+        - almonium-lexicon-repair.service
+        - almonium-lexicon-repair.timer
       become: true
 
     - name: Start the writers' timer
@@ -205,6 +207,26 @@
     - name: Start the publish timer
       ansible.builtin.systemd:
         name: almonium-lexicon-publish.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+      become: true
+
+    # A broken entry is mended by the machine that wrote it, and the sync shares none that still
+    # waits (files/lexicon/repair-entries says how). The paid calls go through production's
+    # capped asks container, like the writers'.
+    - name: Install the program that mends the broken entries written here
+      ansible.builtin.copy:
+        src: lexicon/repair-entries
+        dest: /usr/local/sbin/almonium-lexicon-repair-entries
+        owner: root
+        group: root
+        mode: "0755"
+      become: true
+
+    - name: Start the repair timer
+      ansible.builtin.systemd:
+        name: almonium-lexicon-repair.timer
         enabled: true
         state: started
         daemon_reload: true
