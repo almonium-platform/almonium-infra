@@ -1,0 +1,20 @@
+[Unit]
+Description=Almonium dictionary: entry writer %i, set on production's books dashboard
+After=network-online.target docker.service
+
+[Service]
+User=almonium
+WorkingDirectory=/home/almonium/lexicon/almonium-be
+# written by reconcile-writers from the page: which script, its arguments, where the gateway is
+EnvironmentFile=/home/almonium/lexicon/writers/%i.env
+ExecStart=/home/almonium/lexicon/venv/bin/python scripts/lexicon_research/${SCRIPT} $ARGS
+StandardOutput=append:/home/almonium/lexicon/data/out/logs/writer-%i.log
+StandardError=inherit
+# a writer waits out a held gateway itself; it ends only at the end of its list or on a crash
+Restart=on-failure
+RestartSec=60
+# a stop cuts the words in flight; a word already answered is found again in the ledger, unpaid
+TimeoutStopSec=20
+# this host serves production: a writer only reads lists and waits on the gateway
+Nice=10
+MemoryMax=1G

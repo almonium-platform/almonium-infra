@@ -3,9 +3,9 @@
 # The writers are scripts of the backend repository (scripts/lexicon_research). They read the
 # word lists kept in that repository and two folders that are in no repository: the Wiktionary
 # index, which keeps an inflected form from being bought as a headword, and `out`, every entry
-# written so far, which keeps a word from being bought twice. This host holds the master copy
-# of `out` (the owner, 3 December 2026). It is paid data that nothing can rebuild: this playbook
-# never touches what is in it, and no backup of it exists yet (the database backup does not cover it).
+# written so far, which keeps a word from being bought twice. The written entries have their
+# own private repository, almonium-lexicon-data, whose work tree `out` is (the backend's
+# lexicon_data_sync.py); this playbook makes the folder and never touches what is in it.
 #
 #   /home/almonium/lexicon/almonium-be       the backend repository at `lexicon_scripts_ref`
 #   /home/almonium/lexicon/venv              Python for the scripts
@@ -88,6 +88,46 @@
       loop: "{{ lexicon_languages }}"
       async: 5400
       poll: 30
+
+    # Writers are switched on and off on the Entries section of production's books dashboard.
+    # The processor is in containers, so a timer on the host asks it what the page wants and
+    # makes systemd match (files/lexicon/reconcile-writers says how). With no writer on the
+    # page it does nothing.
+    - name: Create the folder the writers' settings are kept in
+      ansible.builtin.file:
+        path: "{{ lexicon_home }}/writers"
+        state: directory
+        mode: "0700"
+
+    - name: Install the program that makes the writers match the page
+      ansible.builtin.copy:
+        src: lexicon/reconcile-writers
+        dest: /usr/local/sbin/almonium-lexicon-reconcile-writers
+        owner: root
+        group: root
+        mode: "0755"
+      become: true
+
+    - name: Install the writers' systemd units
+      ansible.builtin.copy:
+        src: "lexicon/{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - almonium-lexicon-writer@.service
+        - almonium-lexicon-writers.service
+        - almonium-lexicon-writers.timer
+      become: true
+
+    - name: Start the writers' timer
+      ansible.builtin.systemd:
+        name: almonium-lexicon-writers.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+      become: true
 
     - name: Read what the workspace holds
       ansible.builtin.shell: |

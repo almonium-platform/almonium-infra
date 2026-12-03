@@ -1,0 +1,8 @@
+[Unit]
+Description=Almonium dictionary: make the entry writers match production's books dashboard
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/almonium-lexicon-reconcile-writers
+Nice=10

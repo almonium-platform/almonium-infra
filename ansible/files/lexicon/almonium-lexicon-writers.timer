@@ -1,0 +1,10 @@
+[Unit]
+Description=Almonium dictionary: check the entry writers every two minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=120
+AccuracySec=5
+
+[Install]
+WantedBy=timers.target

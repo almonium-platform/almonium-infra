@@ -139,8 +139,11 @@ The dictionary's workspace on the host is `/home/almonium/lexicon`, set up by
 Workspace", run by hand after the backend's writer scripts or word lists
 changed): the backend repository's scripts, their Python, the Wiktionary index
 (built there from kaikki.org when a language has none) and `data/out`, the
-master copy of every written entry. `data/out` is paid data, in no repository
-and not yet in any backup.
+written entries. The same playbook installs the writers' systemd units and a
+two-minute timer (`ansible/files/lexicon/`): writers are switched on the
+Entries section of production's books dashboard, the timer makes the host
+match it, and each writer hands its words to the AI container through the
+processor's API.
 
 Audio clips for the dictionary live in one Cloudflare R2 bucket,
 `almonium-audio`, shared by production and staging: clips are immutable and
