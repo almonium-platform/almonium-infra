@@ -9,6 +9,7 @@ on:
     branches: [ main ]
     paths:
       - 'ansible/playbook-setup-lexicon-workspace.yaml'
+      - 'ansible/files/lexicon/**'
       - '.github/workflows/setup-lexicon-workspace.yaml'
 
 concurrency:

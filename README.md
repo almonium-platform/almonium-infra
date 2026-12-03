@@ -145,6 +145,19 @@ Entries section of production's books dashboard, the timer makes the host
 match it, and each writer hands its words to the AI container through the
 processor's API.
 
+The written entries reach the host and leave it through the private
+`almonium-lexicon-data` repository, synced every five minutes
+(`almonium-lexicon-data-sync.timer`). The host uses its own key,
+`~/.ssh/lexicon_data_key`; the playbook makes it when missing, and its public
+half is registered once by hand as a deploy key with write access on that
+repository ("OCI host lexicon workspace", added 3 December 2026):
+
+```bash
+ssh oci 'cat ~/.ssh/lexicon_data_key.pub' > /tmp/k.pub
+gh api -X POST repos/almonium-platform/almonium-lexicon-data/keys \
+  -f title="OCI host lexicon workspace" -F key=@/tmp/k.pub -F read_only=false
+```
+
 Audio clips for the dictionary live in one Cloudflare R2 bucket,
 `almonium-audio`, shared by production and staging: clips are immutable and
 keyed by content, so the two environments never disagree about an object. The

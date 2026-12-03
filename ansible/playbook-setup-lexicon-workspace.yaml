@@ -5,12 +5,13 @@
 # index, which keeps an inflected form from being bought as a headword, and `out`, every entry
 # written so far, which keeps a word from being bought twice. The written entries have their
 # own private repository, almonium-lexicon-data, whose work tree `out` is (the backend's
-# lexicon_data_sync.py); this playbook makes the folder and never touches what is in it.
+# lexicon_data_sync.py); this playbook fetches it once and a timer syncs it every five minutes.
 #
 #   /home/almonium/lexicon/almonium-be       the backend repository at `lexicon_scripts_ref`
 #   /home/almonium/lexicon/venv              Python for the scripts
 #   /home/almonium/lexicon/data/wiktionary   the index, built here from kaikki.org when missing
-#   /home/almonium/lexicon/data/out          the written entries
+#   /home/almonium/lexicon/data/out          the written entries (work tree of the data repository)
+#   /home/almonium/lexicon/almonium-lexicon-data  that repository's git directory
 #
 # Run again whenever the scripts or the word lists changed: it only moves the checkout, and
 # builds the index for a language that has none. It starts no writer and calls no model.
@@ -89,6 +90,53 @@
       async: 5400
       poll: 30
 
+    # The written entries are the private repository almonium-lexicon-data: its git directory is
+    # beside the backend checkout and its work tree is data/out, the layout lexicon_data_sync.py
+    # expects. Every machine that writes pushes there and takes in what the others pushed, so a
+    # word is bought once. The host reads and writes it with its own key, ~/.ssh/lexicon_data_key,
+    # registered by hand as a deploy key with write access on that one repository (README).
+    - name: Make the key the host reaches the entries repository with
+      ansible.builtin.command:
+        cmd: ssh-keygen -q -t ed25519 -N "" -C oci-lexicon-workspace -f /home/almonium/.ssh/lexicon_data_key
+        creates: /home/almonium/.ssh/lexicon_data_key
+
+    - name: Use that key for the entries repository only
+      ansible.builtin.blockinfile:
+        path: /home/almonium/.ssh/config
+        create: true
+        mode: "0600"
+        marker: "# {mark} lexicon entries repository"
+        block: |
+          Host github-lexicon-data
+              HostName github.com
+              HostKeyAlias github.com
+              User git
+              IdentityFile ~/.ssh/lexicon_data_key
+              IdentitiesOnly yes
+
+    - name: Fetch the entries repository
+      ansible.builtin.command:
+        cmd: >-
+          git clone --no-checkout
+          git@github-lexicon-data:almonium-platform/almonium-lexicon-data.git
+          {{ lexicon_home }}/almonium-lexicon-data
+        creates: "{{ lexicon_home }}/almonium-lexicon-data/.git/HEAD"
+
+    - name: Name the host in the commits it makes there
+      ansible.builtin.command:
+        cmd: git --git-dir={{ lexicon_home }}/almonium-lexicon-data/.git config {{ item.name }} "{{ item.value }}"
+      loop:
+        - { name: user.name, value: "Almonium OCI host" }
+        - { name: user.email, value: "oci-host@almonium.invalid" }
+      changed_when: false
+
+    - name: Lay the written entries out where the writers read them
+      ansible.builtin.command:
+        cmd: >-
+          nice -n 19 git --git-dir={{ lexicon_home }}/almonium-lexicon-data/.git
+          --work-tree={{ lexicon_home }}/data/out checkout -f main
+        creates: "{{ lexicon_home }}/data/out/README.md"
+
     # Writers are switched on and off on the Entries section of production's books dashboard.
     # The processor is in containers, so a timer on the host asks it what the page wants and
     # makes systemd match (files/lexicon/reconcile-writers says how). With no writer on the
@@ -119,11 +167,21 @@
         - almonium-lexicon-writer@.service
         - almonium-lexicon-writers.service
         - almonium-lexicon-writers.timer
+        - almonium-lexicon-data-sync.service
+        - almonium-lexicon-data-sync.timer
       become: true
 
     - name: Start the writers' timer
       ansible.builtin.systemd:
         name: almonium-lexicon-writers.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+      become: true
+
+    - name: Start the entries' five-minute sync
+      ansible.builtin.systemd:
+        name: almonium-lexicon-data-sync.timer
         enabled: true
         state: started
         daemon_reload: true
