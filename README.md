@@ -219,7 +219,8 @@ environments at once, so its repository only adds to what the backends ask
 
 Moving the dictionary out of production's backend database was a one-time
 step, `ansible/playbook-move-lexicon-data.yaml` (workflow "Move the dictionary
-into its own database", run by hand). The order of that release:
+into its own database", run by hand). It was done on 3 December 2026, in
+this order:
 
 1. Push this repository: the **Deploy Postgres DB** workflow creates the
    database and its login.
