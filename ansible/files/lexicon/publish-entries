@@ -21,6 +21,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 HOME = Path("/home/almonium/lexicon")
@@ -94,7 +95,11 @@ def main():
     if not new_entries and not asked:
         return 0
 
-    ingest = run("nice", "-n", "19", PYTHON, "scripts/lexicon_research/ingest_v4.py", cwd=CHECKOUT)
+    # ingest derives again only what changed; once a day every entry, in case a rule's input is one
+    # it does not know to watch
+    today = time.strftime("%Y-%m-%d")
+    whole = state.get("whole") != today
+    ingest = run("nice", "-n", "19", PYTHON, "scripts/lexicon_research/ingest_v4.py", *(["--all"] if whole else []), cwd=CHECKOUT)
     if ingest.returncode != 0:
         why = f"ingest_v4.py failed: {(ingest.stderr or ingest.stdout).strip()[-600:]}"
         print(why)
@@ -116,7 +121,7 @@ def main():
                 print(f"{target} could not take the entries; nothing sent further")
                 break
         if not failed:
-            STATE.write_text(json.dumps({"head": head}))
+            STATE.write_text(json.dumps({"head": head, "whole": today}))
 
     for one in asked:
         if one.get("target") not in BACKENDS:
