@@ -60,6 +60,8 @@ x-books-environment: &books-environment
   FACTORY_WANTED_QUEUE: "false"
   # covers are chosen on the laptop and arrive by sync; judged here too, each was paid twice
   COVER_JUDGE: ""
+  # where a dictionary writer on this host hands its requests (playbook-setup-lexicon-workspace)
+  LEXICON_GATEWAY_URL: {{ ("https://" ~ app_cfg.hostname ~ "/api/v1") | to_json }}
 {% endif %}
   DJANGO_SUPERUSER_USERNAME: {{ almonium_env.books.django.admin_username | to_json }}
   DJANGO_SUPERUSER_EMAIL: {{ almonium_env.books.django.admin_email | to_json }}
