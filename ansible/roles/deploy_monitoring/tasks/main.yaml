@@ -7,6 +7,11 @@
     name: almonium
     file: "{{ playbook_dir }}/vars/apps/almonium/vars.yaml"
 
+- name: Load dictionary service vars
+  ansible.builtin.include_vars:
+    name: lexicon
+    file: "{{ playbook_dir }}/vars/apps/lexicon/vars.yaml"
+
 - name: Load DB stack vars
   ansible.builtin.include_vars:
     name: db

@@ -14,7 +14,7 @@ GitHub Actions triggers the relevant deployment playbooks.
 | --- | --- |
 | Edge | Traefik, HTTPS certificates via Porkbun DNS-01 |
 | Shared application services | PostgreSQL with PgBouncer, RabbitMQ |
-| Applications | Almonium (prod and staging), Almonium Books (prod and staging), FamSub, Secundor sync |
+| Applications | Almonium (prod and staging), the Almonium dictionary service (one for both), Almonium Books (prod and staging), FamSub, Secundor sync |
 | Frontends and static sites | Almonium FE, FamSub FE, TG Voices, Cosmos |
 | Personal services | Emby and Syncthing |
 
@@ -194,6 +194,48 @@ and creates the role, the schema and its grants; the password is
 each environment's Almonium vault. Adding or rotating one is therefore a vault
 edit followed by the **Deploy Postgres DB** workflow, then a Books deployment to
 pick up `LEXICON_DATABASE_URL`.
+
+## The dictionary service
+
+The dictionary (entries, pronunciation clips, the index of spellings) is a
+service of its own: the `almonium-lexicon` repository, one instance at
+`lexicon.almonium.com`, with its own database `almonium_lexicon`. Production's
+and staging's backends both ask it, so an entry exists once and neither
+environment reads the other's data. The host's writers publish into it.
+
+| What | Where |
+| --- | --- |
+| Settings (host name, heap, database) | `ansible/vars/apps/lexicon/vars.yaml` |
+| Deploy | `ansible/playbook-deploy-almonium-lexicon.yaml`, run by the service repository's pipeline with an image digest; two slots, local health ports 9948/9949, route file `almonium-lexicon.yaml` |
+| Database and login | tenant `almonium_lexicon:prod` in `ansible/vars/stacks/db/vars.yaml` |
+| Database password | `postgres_tenant_passwords["almonium_lexicon:prod"]` in the DB vault and, the same value, `lexicon.db.password` in the shared Almonium vault |
+| Signature | `books.publisher_secret` of the shared Almonium vault: the backends sign their questions with it and the writers their publications |
+| Clips | the R2 bucket `almonium-audio`, with the token in the shared Almonium vault |
+| Where the backends find it | `shared.lexicon_url` in `ansible/vars/apps/almonium/vars.yaml` (`LEXICON_URL`) |
+
+It has no staging of its own. A release of the service reaches both
+environments at once, so its repository only adds to what the backends ask
+(a new question, a new field) and never changes what they already read.
+
+Moving the dictionary out of production's backend database was a one-time
+step, `ansible/playbook-move-lexicon-data.yaml` (workflow "Move the dictionary
+into its own database", run by hand). The order of that release:
+
+1. Push this repository: the **Deploy Postgres DB** workflow creates the
+   database and its login.
+2. Release the service (its repository's pipeline): its migration makes the
+   tables, and `https://lexicon.almonium.com/v1/actuator/health` answers.
+3. Stop the host's publish timer, run the move workflow, and check its counts.
+4. Point the Books processor's reader at the new database (the reader grant in
+   the DB stack and `lexicon_db.name` in the Books vars), run **Deploy Postgres
+   DB**, and redeploy Books.
+5. Release the backends that ask the service (production first is not required:
+   neither holds a dictionary of its own after its release).
+6. Point the host's publishing at `https://lexicon.almonium.com/v1` and start
+   the timer again.
+
+The backends' old `lexicon` schemas stay where they are until a later backend
+release drops them; nothing reads them after step 5.
 
 ## Monitoring
 

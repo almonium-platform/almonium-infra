@@ -53,6 +53,16 @@ postgres_app_tenants:
     db_schema: "public"
     backup: false
 
+  # The dictionary: one database for production and staging alike, the
+  # almonium-lexicon service's (ansible/vars/apps/lexicon/vars.yaml). Its tables
+  # are in a schema `lexicon` the service's own migration fills.
+  - app_id: "almonium_lexicon"
+    environment: "prod"
+    db_name: "almonium_lexicon"
+    db_user: "almonium_lexicon"
+    db_schema: "public"
+    backup: true
+
 # Read-only roles into one schema of another tenant's database. The Books
 # processor resolves lexeme and sense ids in bulk against the backend's
 # `lexicon` schema at ingest; it may read that schema and nothing else. These

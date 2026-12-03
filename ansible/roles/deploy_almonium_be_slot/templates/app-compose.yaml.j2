@@ -49,7 +49,11 @@ services:
       ALMONIUM_BOOKS_PUBLISHER_SECRET: "{{ almonium_shared.books.publisher_secret }}"
       ALMONIUM_BOOKS_PROCESSOR_URL: "{{ app_cfg.books_processor_url }}"
 
-      # Audio clips: Cloudflare R2 through the S3 API, one bucket shared by both environments.
+      # The dictionary service, asked for every entry and sent to for every clip.
+      LEXICON_URL: "{{ almonium.shared.lexicon_url }}"
+
+      # Audio clips are the dictionary service's. A backend released before it became one still
+      # serves them itself and needs these until that release is gone from both slots; then they go.
       AUDIO_S3_ENDPOINT: "{{ almonium.shared.audio.s3.endpoint }}"
       AUDIO_S3_REGION: "{{ almonium.shared.audio.s3.region }}"
       AUDIO_S3_BUCKET: "{{ almonium.shared.audio.s3.bucket }}"

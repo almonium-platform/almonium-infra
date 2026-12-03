@@ -1,0 +1,117 @@
+# One time: carries the dictionary out of production's backend database
+# (almonium, schema lexicon) into the dictionary service's own (almonium_lexicon).
+#
+# Run it after the service's first release has made its tables and while nothing
+# is being published (the host's publish timer stopped), and before either backend
+# is released to ask the service. Reports on entries and cached comparisons are not
+# carried: they are the backends' own tables now. The source is only read.
+#
+# It refuses a dictionary that already holds entries; `-e move_replace=true` empties
+# it first, for a second run after a failed one.
+- name: Move the dictionary into its own database
+  hosts: almonium
+  become: yes
+  gather_facts: false
+
+  vars:
+    db_container: "postgres"
+    db_admin: "postgres"
+    source_db: "almonium"
+    target_db: "almonium_lexicon"
+    move_replace: false
+    # what a count is compared on afterwards
+    counted_tables:
+      - lexeme
+      - lexeme_form
+      - sense
+      - sense_gloss
+      - sense_example
+      - pronunciation
+      - audio_clip
+      - entry_version
+      - entry_alias
+      - spelling
+
+  tasks:
+    - name: Check that the service has made its tables
+      ansible.builtin.shell: >-
+        docker exec {{ db_container }} psql -U {{ db_admin }} -d {{ target_db }} -tAc
+        "select to_regclass('lexicon.lexeme') is not null and to_regclass('lexicon.spelling') is not null"
+      register: target_ready
+      changed_when: false
+      failed_when: target_ready.stdout | trim != 't'
+
+    - name: Count the entries the dictionary already holds
+      ansible.builtin.shell: >-
+        docker exec {{ db_container }} psql -U {{ db_admin }} -d {{ target_db }} -tAc
+        "select (select count(*) from lexicon.lexeme) + (select count(*) from lexicon.spelling)"
+      register: target_rows
+      changed_when: false
+
+    - name: Refuse a dictionary that is not empty
+      ansible.builtin.assert:
+        that:
+          - (target_rows.stdout | trim | int) == 0 or (move_replace | bool)
+        fail_msg: >-
+          {{ target_db }} already holds {{ target_rows.stdout | trim }} rows of words and spellings.
+          Pass -e move_replace=true to empty it and move again.
+
+    - name: Empty the dictionary before moving again
+      ansible.builtin.shell: |
+        docker exec {{ db_container }} psql -U {{ db_admin }} -d {{ target_db }} -v ON_ERROR_STOP=1 -c "
+        DO \$\$
+        DECLARE t text;
+        BEGIN
+          FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'lexicon' LOOP
+            EXECUTE format('TRUNCATE TABLE lexicon.%I CASCADE', t);
+          END LOOP;
+        END
+        \$\$;"
+      when: (move_replace | bool) and (target_rows.stdout | trim | int) > 0
+
+    # Rows only: the service's migration made the tables and indexes. Streamed from
+    # one database into the other inside the PostgreSQL container, nothing on disk.
+    - name: Copy the dictionary's rows
+      ansible.builtin.shell: >-
+        docker exec {{ db_container }} bash -c
+        "set -o pipefail;
+        pg_dump -U {{ db_admin }} -d {{ source_db }} --data-only -n lexicon
+        -T lexicon.entry_report -T lexicon.sense_comparison -T 'lexicon.databasechangelog*'
+        | psql -U {{ db_admin }} -d {{ target_db }} -v ON_ERROR_STOP=1 -q"
+      args:
+        executable: /bin/bash
+      async: 1800
+      poll: 15
+
+    - name: Refresh the planner's statistics
+      ansible.builtin.shell: >-
+        docker exec {{ db_container }} psql -U {{ db_admin }} -d {{ target_db }} -c "ANALYZE"
+      changed_when: false
+
+    - name: Count rows in the source
+      ansible.builtin.shell: >-
+        docker exec {{ db_container }} psql -U {{ db_admin }} -d {{ source_db }} -tAc
+        "select count(*) from lexicon.{{ item }}"
+      register: source_counts
+      changed_when: false
+      loop: "{{ counted_tables }}"
+
+    - name: Count rows in the dictionary
+      ansible.builtin.shell: >-
+        docker exec {{ db_container }} psql -U {{ db_admin }} -d {{ target_db }} -tAc
+        "select count(*) from lexicon.{{ item }}"
+      register: target_counts
+      changed_when: false
+      loop: "{{ counted_tables }}"
+
+    - name: Check that every row arrived
+      ansible.builtin.assert:
+        that:
+          - (source_counts.results[index].stdout | trim) == (target_counts.results[index].stdout | trim)
+        fail_msg: >-
+          lexicon.{{ item }}: {{ source_counts.results[index].stdout | trim }} rows in {{ source_db }},
+          {{ target_counts.results[index].stdout | trim }} in {{ target_db }}
+        success_msg: "lexicon.{{ item }}: {{ target_counts.results[index].stdout | trim }} rows"
+      loop: "{{ counted_tables }}"
+      loop_control:
+        index_var: index

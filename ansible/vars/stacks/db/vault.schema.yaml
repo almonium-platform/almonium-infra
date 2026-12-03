@@ -7,6 +7,7 @@ postgres_tenant_passwords:
   "secundor:prod": ""
   "almonium_books:prod": ""
   "almonium_books:staging": ""
+  "almonium_lexicon:prod": ""
 
 postgres_reader_passwords:
   "almonium_books_lexicon:prod": ""

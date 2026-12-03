@@ -1,0 +1,169 @@
+# The dictionary service (the almonium-lexicon repository). One instance serves
+# production's and staging's backends alike, so there is no deploy_environment:
+# a release goes to the one place, in two slots as the other applications do.
+- name: Deploy the Almonium dictionary service
+  hosts: almonium
+  gather_facts: false
+
+  vars:
+    infra_root: "/home/almonium/infra"
+    docker_compose_project_name: "almonium-lexicon"
+    color_file_path: "{{ infra_root }}/.next_color_lexicon"
+    route_file_path: "/home/almonium/traefik_dynamic/almonium-lexicon.yaml"
+
+  pre_tasks:
+    - name: Load dictionary service vars
+      ansible.builtin.include_vars:
+        name: lexicon
+        file: "{{ playbook_dir }}/vars/apps/lexicon/vars.yaml"
+
+    - name: Load Almonium app vars
+      ansible.builtin.include_vars:
+        name: almonium
+        file: "{{ playbook_dir }}/vars/apps/almonium/vars.yaml"
+
+    - name: Load Almonium shared secrets
+      ansible.builtin.include_vars:
+        name: almonium_shared
+        file: "{{ playbook_dir }}/vars/apps/almonium/vault.shared.yaml"
+
+    - name: Validate dictionary image coordinate
+      ansible.builtin.assert:
+        that:
+          - (deploy_image_digest | default('')) is match('^sha256:[0-9a-f]{64}$')
+        fail_msg: >-
+          deploy_image_digest must have the form sha256:<64 lowercase hex
+          characters
+
+    - name: Select dictionary image reference
+      ansible.builtin.set_fact:
+        deploy_image_reference: "ghcr.io/almonium-platform/almonium-lexicon@{{ deploy_image_digest }}"
+
+    - name: Validate the dictionary's database password
+      ansible.builtin.assert:
+        that:
+          - almonium_shared.lexicon.db.password | string | length >= 32
+        fail_msg: "lexicon.db.password is missing from the shared Almonium vault."
+
+    - name: Validate the publisher secret
+      ansible.builtin.assert:
+        that:
+          - almonium_shared.books.publisher_secret | string | length >= 32
+        fail_msg: "Almonium Books publication secret is incomplete."
+
+    - name: Validate audio bucket credentials
+      ansible.builtin.assert:
+        that:
+          - almonium_shared.audio.s3.access_key_id | string | length > 0
+          - almonium_shared.audio.s3.secret_access_key | string | length > 0
+        fail_msg: "The R2 token for the almonium-audio bucket is missing from the shared Almonium vault."
+
+  tasks:
+    - name: Read current color
+      ansible.builtin.slurp:
+        src: "{{ color_file_path }}"
+      register: color_file_content
+      failed_when: false
+
+    - name: Determine initial color based on file content
+      ansible.builtin.set_fact:
+        _color_from_file: >-
+          {{ color_file_content.content | b64decode
+             if color_file_content.content is defined and color_file_content.content != ""
+             else 'blue' }}
+
+    - name: Set target deploy_slot
+      ansible.builtin.set_fact:
+        deploy_slot: "{{ 'green' if _color_from_file == 'green' else 'blue' }}"
+
+    - name: Set previous_slot based on determined deploy_slot
+      ansible.builtin.set_fact:
+        previous_slot: "{{ 'green' if deploy_slot == 'blue' else 'blue' }}"
+
+    - name: Set local healthcheck port for target deploy_slot
+      ansible.builtin.set_fact:
+        local_healthcheck_port: "{{ '9948' if deploy_slot == 'blue' else '9949' }}"
+
+    - name: Log in to GitHub Container Registry
+      community.docker.docker_login:
+        registry: ghcr.io
+        username: "{{ deploy_gh_actor }}"
+        password: "{{ deploy_gh_token }}"
+
+    - name: Deploy target slot
+      ansible.builtin.import_role:
+        name: deploy_almonium_lexicon_slot
+
+    - name: Ensure Traefik dynamic configuration directory exists
+      ansible.builtin.file:
+        path: /home/almonium/traefik_dynamic
+        state: directory
+        mode: "0755"
+      become: true
+
+    - name: Inspect previous slot
+      community.docker.docker_container_info:
+        name: "almonium_lexicon_{{ previous_slot }}"
+      register: previous_slot_info
+
+    - name: Switch public traffic and verify the selected slot
+      block:
+        - name: Point the public router at the target slot
+          ansible.builtin.template:
+            src: "{{ playbook_dir }}/roles/deploy_almonium_lexicon_slot/templates/route.yaml.j2"
+            dest: "{{ route_file_path }}"
+            mode: "0644"
+          vars:
+            route_slot: "{{ deploy_slot }}"
+          become: true
+
+        - name: Verify HTTPS routes to the target slot
+          ansible.builtin.uri:
+            url: "https://{{ lexicon.hostname }}{{ lexicon.context_path }}/actuator/health"
+            method: GET
+            return_content: true
+            validate_certs: true
+          register: routed_health_check
+          until:
+            - routed_health_check.status == 200
+            - routed_health_check.json is defined
+            - routed_health_check.json.status == "UP"
+            - routed_health_check.x_almonium_deploy_slot | default('') == deploy_slot
+          # the first release also waits for the host name's certificate
+          retries: 40
+          delay: 3
+          delegate_to: localhost
+
+      rescue:
+        - name: Restore the previous public route
+          ansible.builtin.template:
+            src: "{{ playbook_dir }}/roles/deploy_almonium_lexicon_slot/templates/route.yaml.j2"
+            dest: "{{ route_file_path }}"
+            mode: "0644"
+          vars:
+            route_slot: "{{ previous_slot }}"
+          become: true
+          when: previous_slot_info.exists
+
+        - name: Fail deployment after route verification failure
+          ansible.builtin.fail:
+            msg: >-
+              HTTPS smoke test did not confirm that {{ lexicon.hostname }}
+              routed to {{ deploy_slot }}. The previous route was restored
+              when an earlier slot existed.
+
+    - name: Stop and remove previous slot
+      community.docker.docker_container:
+        name: "almonium_lexicon_{{ previous_slot }}"
+        state: absent
+
+    - name: Update color file to point to next slot
+      ansible.builtin.copy:
+        content: "{{ 'green' if deploy_slot == 'blue' else 'blue' }}"
+        dest: "{{ color_file_path }}"
+        mode: "0644"
+      become: yes
+
+    - name: Deployment summary
+      ansible.builtin.debug:
+        msg: "✅ The dictionary service switched to {{ deploy_slot }} on {{ lexicon.hostname }}"

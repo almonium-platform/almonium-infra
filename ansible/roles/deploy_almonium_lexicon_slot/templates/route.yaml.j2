@@ -1,0 +1,41 @@
+http:
+  routers:
+    almonium-lexicon:
+      rule: "Host(`{{ lexicon.hostname }}`)"
+      priority: 1000
+      entryPoints:
+        - websecure
+      service: almonium-lexicon
+      middlewares:
+        - almonium-lexicon-slot
+      tls:
+        certResolver: porkbun
+
+    # Alloy scrapes metrics over proxy-net; from the Internet the path is refused.
+    almonium-lexicon-metrics:
+      rule: "Host(`{{ lexicon.hostname }}`) && PathPrefix(`{{ lexicon.context_path }}/actuator/prometheus`)"
+      priority: 2000
+      entryPoints:
+        - websecure
+      service: almonium-lexicon
+      middlewares:
+        - almonium-lexicon-host-only
+      tls:
+        certResolver: porkbun
+
+  services:
+    almonium-lexicon:
+      loadBalancer:
+        servers:
+          - url: "http://almonium_lexicon_{{ route_slot }}:{{ lexicon.local_port }}"
+
+  middlewares:
+    almonium-lexicon-slot:
+      headers:
+        customResponseHeaders:
+          X-Almonium-Deploy-Slot: "{{ route_slot }}"
+
+    almonium-lexicon-host-only:
+      ipAllowList:
+        sourceRange:
+          - "127.0.0.1/32"

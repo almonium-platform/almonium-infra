@@ -1,0 +1,31 @@
+name: Move the dictionary into its own database
+
+# One time, by hand: see ansible/playbook-move-lexicon-data.yaml for when.
+on:
+  workflow_dispatch:
+    inputs:
+      replace:
+        description: "Empty almonium_lexicon first (a second run after a failed one)"
+        type: boolean
+        default: false
+
+jobs:
+  move-lexicon-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout infra repo
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Run Ansible Playbook
+        uses: dawidd6/action-ansible-playbook@3363d6aa333ecb41ef01579bc5eb4412b3d6802f # v5
+        with:
+          playbook: playbook-move-lexicon-data.yaml
+          directory: ansible
+          key: ${{ secrets.CLOUD_KEY }}
+          known_hosts: ${{ secrets.CLOUD_KNOWN_HOSTS }}
+          options: |
+            -i inventory/hosts.ini
+            --limit almonium
+            -e ansible_python_interpreter=/usr/bin/python3
+            -e move_replace=${{ inputs.replace }}

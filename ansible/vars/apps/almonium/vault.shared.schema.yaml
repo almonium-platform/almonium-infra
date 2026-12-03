@@ -23,3 +23,10 @@ audio:
   s3:
     access_key_id: ""
     secret_access_key: ""
+
+# The dictionary service's login to its database almonium_lexicon: the DB stack's
+# tenant almonium_lexicon:prod, the same value as its postgres_tenant_passwords
+# entry in the DB vault. Here because the service is one for both environments.
+lexicon:
+  db:
+    password: ""

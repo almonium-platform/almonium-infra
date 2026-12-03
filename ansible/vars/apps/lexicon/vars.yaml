@@ -1,0 +1,18 @@
+# The dictionary service (the almonium-lexicon repository): one instance, asked by
+# production's and staging's backends alike and published into by the host's writers.
+# It has no environments of its own, so nothing here is keyed by one.
+hostname: "lexicon.almonium.com"
+local_port: "8080"
+context_path: "/v1"
+# Entries are read by key and written in small batches; the largest answer it gives
+# (every reading of a language, for Spell the sound) is about 2 MB. A 512 MB heap
+# with room beside it for metaspace, threads and the S3 client's buffers.
+jvm_options: "-Xmx512m -XX:+ExitOnOutOfMemoryError"
+memory_limit: "1280m"
+
+# The DB stack's tenant almonium_lexicon:prod (ansible/vars/stacks/db/vars.yaml).
+# Its password is postgres_tenant_passwords["almonium_lexicon:prod"] in the DB
+# vault and, the same value, lexicon.db.password in the shared Almonium vault.
+db:
+  name: "almonium_lexicon"
+  username: "almonium_lexicon"

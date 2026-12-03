@@ -8,7 +8,11 @@ shared:
   # metaspace, threads and buffers.
   jvm_options: "-Xmx1280m -XX:+ExitOnOutOfMemoryError"
   memory_limit: "2g"
-  # Cloudflare R2, S3-compatible. One bucket for prod and staging; see the shared vault schema.
+  # The dictionary service, one for both environments (ansible/vars/apps/lexicon/vars.yaml).
+  # Each backend asks it over its signed internal surface and sends readers to it for clips.
+  lexicon_url: "https://lexicon.almonium.com/v1"
+  # Cloudflare R2, S3-compatible: the pronunciation clips' bucket, the dictionary service's.
+  # One bucket for everything; see the shared vault schema.
   audio:
     s3:
       endpoint: "https://7e8858e7beb85c9f56d28869d65610eb.r2.cloudflarestorage.com"

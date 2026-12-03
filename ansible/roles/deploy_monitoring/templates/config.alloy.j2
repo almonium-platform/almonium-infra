@@ -230,6 +230,65 @@ prometheus.scrape "backend" {
   forward_to      = [prometheus.remote_write.cloud.receiver]
 }
 
+// ---------------------------------------------------------------- Almonium dictionary service
+
+// One instance for both environments, in two slots: almonium_lexicon_blue|green.
+discovery.relabel "lexicon" {
+  targets = discovery.docker.backend.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/almonium_lexicon_(blue|green)"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/almonium_lexicon_(blue|green)"
+    target_label  = "slot"
+  }
+
+  rule {
+    target_label = "app"
+    replacement  = "almonium_lexicon"
+  }
+
+  rule {
+    target_label = "env"
+    replacement  = "prod"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_network_name"]
+    regex         = "proxy-net"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_port_private"]
+    regex         = "{{ lexicon.local_port }}"
+    action        = "keep"
+  }
+
+  rule {
+    target_label = "__metrics_path__"
+    replacement  = "{{ lexicon.context_path }}/actuator/prometheus"
+  }
+}
+
+prometheus.scrape "lexicon" {
+  targets         = discovery.relabel.lexicon.output
+  job_name        = "almonium-lexicon"
+  scrape_interval = "60s"
+  forward_to      = [prometheus.remote_write.cloud.receiver]
+}
+
 // ---------------------------------------------------------------- RabbitMQ
 
 prometheus.scrape "rabbitmq" {

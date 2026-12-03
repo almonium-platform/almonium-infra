@@ -1,0 +1,48 @@
+services:
+  app:
+    image: "{{ deploy_image_reference }}"
+    container_name: "almonium_lexicon_{{ deploy_slot }}"
+    environment:
+      LOCAL_PORT: "{{ lexicon.local_port }}"
+      CONTEXT_PATH: "{{ lexicon.context_path }}"
+      JAVA_TOOL_OPTIONS: "{{ lexicon.jvm_options }}"
+
+      DB_NAME: "{{ lexicon.db.name }}"
+      DB_HOST: "{{ platform.db.host }}"
+      DB_PORT: "{{ platform.db.port }}"
+      DB_USERNAME: "{{ lexicon.db.username }}"
+      DB_PASSWORD: {{ almonium_shared.lexicon.db.password | to_json }}
+
+      # What the backends sign their questions with and the host's writers their
+      # publications: the secret the two backends and the book processor already share.
+      LEXICON_PUBLISHER_SECRET: {{ almonium_shared.books.publisher_secret | to_json }}
+
+      # Pronunciation clips: the R2 bucket, one for everything (see the Almonium app vars).
+      AUDIO_STORE: "s3"
+      AUDIO_S3_ENDPOINT: "{{ almonium.shared.audio.s3.endpoint }}"
+      AUDIO_S3_REGION: "{{ almonium.shared.audio.s3.region }}"
+      AUDIO_S3_BUCKET: "{{ almonium.shared.audio.s3.bucket }}"
+      AUDIO_S3_ACCESS_KEY_ID: {{ almonium_shared.audio.s3.access_key_id | to_json }}
+      AUDIO_S3_SECRET_ACCESS_KEY: {{ almonium_shared.audio.s3.secret_access_key | to_json }}
+
+    ports:
+      - "127.0.0.1:{{ local_healthcheck_port }}:{{ lexicon.local_port }}"
+
+    networks:
+      - proxy-net
+      - db-net
+
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:{{ lexicon.local_port }}{{ lexicon.context_path }}/actuator/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+    mem_limit: {{ lexicon.memory_limit | to_json }}
+    restart: unless-stopped
+
+networks:
+  proxy-net:
+    external: true
+  db-net:
+    external: true
