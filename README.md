@@ -265,10 +265,10 @@ an upsert, and resources stay editable in the UI; export UI edits back here):
   PostgreSQL (connections, sizes, transactions, oldest open transaction, cache
   hits, deadlocks), host, per-container memory/CPU/restarts, RabbitMQ queues
   and dead letters, and outside-in uptime with TLS expiry;
-- `alerting/`: 25 rules in folder Almonium (critical: prod backend down,
-  public endpoint failing, telemetry silent, 5xx rate, disk, memory under 8%,
+- `alerting/`: 26 rules in folder Almonium (critical: prod backend down,
+  dictionary service down, public endpoint failing, telemetry silent, 5xx rate, disk, memory under 8%,
   PostgreSQL down; warning: memory under 20%, memory pressure, backup overdue,
-  error logs, OOM kills, crash loops, heap, DB pool
+  error logs, OOM kills, crash loops, heap per application and slot, DB pool
   waits, dead letters, backlog, missing consumers, RabbitMQ alarms, TLS expiry,
   staging down, PostgreSQL connections, long transactions, deadlocks), sent
   by email to tech@almonium.com (critical repeats every 2 h, warnings 12 h). A rule
@@ -278,9 +278,10 @@ an upsert, and resources stay editable in the UI; export UI edits back here):
   catches data that genuinely stops arriving.
 
 Synthetic Monitoring probes the public URLs from Frankfurt (and London for the
-production API): `api`, `almonium.com`, `books`, the staging API and the
-famsub API (`api.famsub.almonium.com`, added 2026-12-02), about 74k of the free
-tier's 100k monthly executions. Checks labelled `env=prod` feed the critical
+production API): `api`, `almonium.com`, `books`, the staging API, the famsub
+API (`api.famsub.almonium.com`, added 2026-12-02) and the dictionary service
+(`lexicon.almonium.com`, added 2026-12-03), about 83k of the free tier's 100k
+monthly executions. Checks labelled `env=prod` feed the critical
 "Public endpoint failing" alert. The checks live in Grafana (Testing &
 synthetics > Synthetics), not in this repository; the Editor service-account
 token can also manage them through the data-source proxy

@@ -262,7 +262,7 @@
         "project": "almonium"
       },
       "annotations": {
-        "summary": "{{ $labels.env }} {{ $labels.slot }} heap above 90% for 15 minutes.",
+        "summary": "{{ $labels.app }} {{ $labels.env }} {{ $labels.slot }} heap above 90% for 15 minutes.",
         "description": "Sustained high heap after GC precedes OutOfMemoryError. See Heap used vs max.",
         "runbook_url": "https://almonium.grafana.net/d/almonium-overview"
       },
@@ -276,7 +276,7 @@
           "datasourceUid": "grafanacloud-prom",
           "model": {
             "refId": "A",
-            "expr": "sum by (env, slot) (jvm_memory_used_bytes{area=\"heap\"}) / sum by (env, slot) (jvm_memory_max_bytes{area=\"heap\"} > 0)",
+            "expr": "sum by (app, env, slot) (jvm_memory_used_bytes{area=\"heap\"}) / sum by (app, env, slot) (jvm_memory_max_bytes{area=\"heap\"} > 0)",
             "instant": true,
             "range": false
           }

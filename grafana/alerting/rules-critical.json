@@ -66,6 +66,68 @@
       ]
     },
     {
+      "uid": "alm-lexicon-down",
+      "title": "Dictionary service down",
+      "condition": "C",
+      "for": "3m",
+      "noDataState": "Alerting",
+      "execErrState": "KeepLast",
+      "labels": {
+        "severity": "critical",
+        "project": "almonium"
+      },
+      "annotations": {
+        "summary": "No slot of the dictionary service answers.",
+        "description": "Neither blue nor green almonium_lexicon slot answered Alloy's metrics scrape for 3 minutes. Production's and staging's backends both ask this one service for every word, so lookups fail on both. Check `docker ps` on the host and the latest deploy run of almonium-lexicon.",
+        "runbook_url": "https://almonium.grafana.net/d/almonium-overview"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "sum(up{job=\"almonium-lexicon\"}) or vector(0)",
+            "instant": true,
+            "range": false
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last"
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "lt",
+                  "params": [
+                    1
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "uid": "alm-site-down",
       "title": "Public endpoint failing",
       "condition": "C",
