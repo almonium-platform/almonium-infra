@@ -254,6 +254,24 @@ this order:
 
 The backends' old `lexicon` schemas stay where they are until a later backend
 release drops them; nothing reads them after step 5.
+The books exist once as well. Staging's backend reads production's processor
+(`deployments.staging.books_processor_url` in `ansible/vars/apps/almonium/vars.yaml`)
+and is read-only towards it (`books_read_only`): an import or a wanted book
+asked for on staging is refused by the backend, not made in production.
+Production's processor tells staging's backend of every publication,
+withdrawal and cover decision (`deployments.prod.api_mirror_urls` in
+`ansible/vars/apps/books/vars.yaml`), so both show one library.
+
+The Books processor also reads the backend's `lexicon` schema
+to resolve lexeme and sense ids, through a read-only PostgreSQL
+role (`almonium_books_lexicon_<environment>`) that can connect to the backend
+database and select from that one schema and nothing else. The DB stack
+declares it under `postgres_reader_grants` in `ansible/vars/stacks/db/vars.yaml`
+and creates the role, the schema and its grants; the password is
+`postgres_reader_passwords` in the DB vault and `books.lexicon_db.password` in
+each environment's Almonium vault. Adding or rotating one is therefore a vault
+edit followed by the **Deploy Postgres DB** workflow, then a Books deployment to
+pick up `LEXICON_DATABASE_URL`.
 
 ## Monitoring
 

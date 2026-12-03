@@ -24,6 +24,11 @@ deployments:
     # callers that have not been moved: a backend not yet redeployed, the laptop's sync.
     former_hostnames: ["books.almonium.com"]
     almonium_api_url: "https://api.almonium.com/v1"
+    # Other backends told of every publication, withdrawal and cover decision, so that they
+    # show the same library. Staging's backend is one: it has no processor of its own. A
+    # mirror that fails is logged and holds nothing up; the factory, the rights check and
+    # the reports of an import go to almonium_api_url alone.
+    api_mirror_urls: ["https://staging.api.almonium.com/v1"]
     # Staging is a target so production can sync with it: each pulls what the other
     # changed (book processor docs/SYNC.md). Promotion by hand still goes staging → prod.
     promotion_targets: ["staging"]

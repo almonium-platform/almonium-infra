@@ -41,7 +41,11 @@ deployments:
     deploy_environment: "staging"
     spring_profile: "staging"
     paddle_environment: "SANDBOX"
-    books_processor_url: "https://staging.books.almonium.com/api/v1"
+    # Staging has no book processor of its own: it reads production's library, which
+    # production's processor also announces to this backend (books vars, api_mirror_urls).
+    # Read-only, so nothing asked on staging is made, or paid for, in production.
+    books_processor_url: "https://books.almonium.com/api/v1"
+    books_read_only: true
 
     db:
       name: "almonium_staging"

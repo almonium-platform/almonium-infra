@@ -48,6 +48,7 @@ services:
       GOOGLE_SERVICE_ACCOUNT_KEY_BASE64: "{{ almonium_env.google_service_account_key_base64 }}"
       ALMONIUM_BOOKS_PUBLISHER_SECRET: "{{ almonium_shared.books.publisher_secret }}"
       ALMONIUM_BOOKS_PROCESSOR_URL: "{{ app_cfg.books_processor_url }}"
+      ALMONIUM_BOOKS_READ_ONLY: "{{ (app_cfg.books_read_only | default(false)) | string | lower }}"
 
       # The dictionary service, asked for every entry and sent to for every clip.
       LEXICON_URL: "{{ almonium.shared.lexicon_url }}"
