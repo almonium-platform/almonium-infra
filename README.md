@@ -257,12 +257,16 @@ the stack. Alloy's own UI binds to localhost: `ssh -L 12345:127.0.0.1:12345 oci`
 
 The database role creates fresh custom-format dumps for every tenant marked
 `backup: true`, then stores an encrypted restic snapshot in Backblaze B2. The
+dumps are uncompressed (`-Z0`) and restic compresses them: a compressed dump
+looks entirely new to restic's deduplication, so until December 2026 every night
+uploaded about 650 MB of unchanged data. The
 B2 key ID, key, and restic repository password are in the encrypted DB vault;
 the bucket, schedule, and retention policy are in
 `ansible/vars/stacks/db/vars.yaml` under `db_backup_defaults`.
 
 The `db-backup.timer` runs daily at 03:15 server time with up to ten minutes of
-random delay. It keeps seven local dumps per database and retains seven daily,
+random delay. It keeps the newest local dump per database (the history is in
+restic, and seven uncompressed dumps of each would fill the disk) and retains seven daily,
 four weekly, and three monthly remote snapshots. Three months is a promise, not
 a default: the public account-deletion page and the Privacy Policy tell users a
 deleted account leaves the backups within 90 days. With three monthly
@@ -280,6 +284,16 @@ ssh oci 'sudo systemctl list-timers db-backup.timer --no-pager'
 ssh oci 'sudo systemctl start db-backup.service'
 ssh oci 'sudo journalctl -u db-backup.service -n 50 --no-pager'
 ```
+
+The same bucket holds a second restic repository, `almonium-books-laptop`, with
+the same key and password: the owner's laptop backs its books database and
+source files up there once a day (book processor `laptop-backup`,
+`./plan-service install-backup`). The laptop is where every book is made, so its
+database is the only full record of unpublished editions, production history
+and the AI ledger. It holds no reader accounts, so the 90-day promise above
+does not bind it; it keeps seven daily, four weekly and twelve monthly
+snapshots. The server's `restic forget` runs in its own repository and never
+reaches it.
 
 The restic password is required to restore data. Keep it in a password manager
 as well as the encrypted vault; it cannot be recovered from Backblaze.

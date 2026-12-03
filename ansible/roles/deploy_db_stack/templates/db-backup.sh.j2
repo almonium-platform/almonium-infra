@@ -3,7 +3,9 @@ set -euo pipefail
 
 readonly backup_dir=/opt/db/backups
 readonly db_admin_user={{ db_admin_user | to_json }}
-readonly local_retention=7
+# Only the newest dump of each database stays on the host: the history is in restic, and the
+# dumps are uncompressed now, so seven of each would fill the disk.
+readonly local_retention=1
 
 exec 9>/run/lock/db-backup.lock
 flock -n 9 || exit 0
@@ -23,7 +25,11 @@ databases=(
 for db_name in "${databases[@]}"; do
   if docker exec postgres psql -U "$db_admin_user" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$db_name'" | grep -qx 1; then
     dump_path="$backup_dir/${db_name}_${timestamp}.dump"
-    docker exec postgres pg_dump -U "$db_admin_user" -Fc -d "$db_name" > "$dump_path"
+    # Uncompressed (-Z0): restic compresses and deduplicates by content, and a compressed dump
+    # looks entirely new every night, so each night uploaded ~650 MB of unchanged data
+    # (December 2026). Written under a temporary name and renamed once pg_dump succeeded.
+    docker exec postgres pg_dump -U "$db_admin_user" -Fc -Z0 -d "$db_name" > "$dump_path.part"
+    mv "$dump_path.part" "$dump_path"
 
     # Only this database's own dumps: the name is followed by its timestamp's digits, so
     # "almonium" does not also match almonium_books_* and almonium_staging_*. One line per
