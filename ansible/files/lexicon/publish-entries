@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Put the dictionary's new entries into the staging and production backends, by itself.
+
+The written entries are files (the almonium-lexicon-data repository, synced here every five
+minutes). A backend serves them from its own database, which a publish pass fills: the free
+ingest step derives the clean entries (it owns the stable ids of senses, kept only on this host
+in data/out/lexicon-s4), and publish_entries.py sends them. A timer runs this every quarter of
+an hour:
+
+- nothing is done unless the entries changed since the last pass, or a pass was asked for on
+  production's books dashboard;
+- staging goes first, and production is skipped when staging refused whole batches or took
+  nothing, so a backend that cannot read the entries is found on staging;
+- only entries a backend has not taken yet, or that changed, are sent (--changed-only); a pass
+  asked for on the dashboard sends everything;
+- every pass is told to the dashboard, which shows when it ran and what was accepted.
+
+Each backend's publisher secret is read from that environment's running books container for the
+length of the call. It is never written down or printed.
+"""
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path("/home/almonium/lexicon")
+CHECKOUT = HOME / "almonium-be"
+PYTHON = str(HOME / "venv" / "bin" / "python")
+DATA_GIT = HOME / "almonium-lexicon-data" / ".git"
+STATE = HOME / "data" / "publish-state.json"
+BACKENDS = {
+    "staging": "https://staging.api.almonium.com/v1",
+    "prod": "https://api.almonium.com/v1",
+}
+
+
+def run(*command, text_in=None, env=None, cwd=None):
+    return subprocess.run(command, input=text_in, capture_output=True, text=True, check=False, env=env, cwd=cwd)
+
+
+def web_container(environment):
+    """The running books web container of an environment, whichever slot it is in."""
+    listed = run("docker", "ps", "--format", "{{.Names}}").stdout.split()
+    names = (f"almonium_books_{environment}_blue", f"almonium_books_{environment}_green")
+    return next((name for name in sorted(listed) if name in names), None)
+
+
+def tell(page, report):
+    """Tell production's dashboard how a pass stands; the id of its row, or None."""
+    if page is None:
+        return None
+    told = run("docker", "exec", "-i", page, "python", "manage.py", "lexicon_writers", "--publish-report", text_in=json.dumps(report))
+    last = told.stdout.strip().splitlines()[-1] if told.stdout.strip() else ""
+    return int(last) if last.isdigit() else None
+
+
+def counts(output):
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    for line in reversed(lines):
+        found = re.search(r"(\d+) accepted, (\d+) rejected \((\d+) whole batches failed\)", line)
+        if found:
+            skipped = next((int(m.group(1)) for m in (re.match(r"(\d+) unchanged", l) for l in lines) if m), 0)
+            return int(found.group(1)), int(found.group(2)), int(found.group(3)), skipped, line
+    return 0, 0, 0, 0, (lines[-1] if lines else "no output")[:300]
+
+
+def publish(target, languages, changed_only):
+    """One publish to a backend: (accepted, rejected, whole batches failed, skipped, last line)."""
+    web = web_container(target)
+    if web is None:
+        return 0, 0, 1, 0, f"no running books container of {target} to read its publisher secret from"
+    secret = run("docker", "exec", web, "printenv", "ALMONIUM_BOOKS_PUBLISHER_SECRET").stdout.strip()
+    if not secret:
+        return 0, 0, 1, 0, f"{target}'s books container has no publisher secret"
+    command = ["nice", "-n", "15", PYTHON, "scripts/lexicon_research/publish_entries.py", "--backend", BACKENDS[target], "--workers", "2"]
+    command += ["--langs", languages] if languages else []
+    command += ["--changed-only"] if changed_only else []
+    done = run(*command, cwd=CHECKOUT, env={"PATH": "/usr/bin:/bin", "ALMONIUM_BOOKS_PUBLISHER_SECRET": secret})
+    return counts(f"{done.stdout}\n{done.stderr}")
+
+
+def main():
+    page = web_container("prod")
+    head = run("git", f"--git-dir={DATA_GIT}", "rev-parse", "HEAD").stdout.strip()
+    state = json.loads(STATE.read_text()) if STATE.is_file() else {}
+    asked = []
+    if page is not None:
+        answer = run("docker", "exec", page, "python", "manage.py", "lexicon_writers", "--publishes-wanted").stdout.strip()
+        try:
+            asked = json.loads(answer.splitlines()[-1]) if answer else []
+        except json.JSONDecodeError:
+            asked = []
+    new_entries = bool(head) and head != state.get("head")
+    if not new_entries and not asked:
+        return 0
+
+    ingest = run("nice", "-n", "19", PYTHON, "scripts/lexicon_research/ingest_v4.py", cwd=CHECKOUT)
+    if ingest.returncode != 0:
+        why = f"ingest_v4.py failed: {(ingest.stderr or ingest.stdout).strip()[-600:]}"
+        print(why)
+        for one in asked or [{"target": "staging"}]:
+            tell(page, {**one, "status": "failed", "error": why, "last_line": why[:300]})
+        return 1
+
+    failed = False
+    if new_entries:
+        for target in ("staging", "prod"):
+            accepted, rejected, batches, skipped, line = publish(target, "", changed_only=True)
+            print(f"{target}: {line}; {skipped} unchanged, not sent")
+            usable = batches == 0 and (accepted > 0 or rejected == 0)
+            failed = failed or not usable
+            if accepted or rejected or batches:
+                tell(page, {"target": target, "status": "succeeded" if usable else "failed", "accepted": accepted,
+                            "rejected": rejected, "last_line": f"{line}; {skipped} unchanged, not sent"})
+            if not usable:
+                print(f"{target} could not take the entries; nothing sent further")
+                break
+        if not failed:
+            STATE.write_text(json.dumps({"head": head}))
+
+    for one in asked:
+        if one.get("target") not in BACKENDS:
+            continue
+        tell(page, {**one, "status": "running"})
+        accepted, rejected, batches, _, line = publish(one["target"], one.get("languages") or "", changed_only=False)
+        print(f"asked on the page, {one['target']}: {line}")
+        tell(page, {**one, "status": "failed" if rejected or batches else "succeeded", "accepted": accepted,
+                    "rejected": rejected, "last_line": line})
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

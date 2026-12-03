@@ -150,6 +150,14 @@ Entries section of production's books dashboard, the timer makes the host
 match it, and each writer hands its words to the AI container through the
 processor's API.
 
+New entries go into the staging and production backends from this host by
+themselves: `almonium-lexicon-publish.timer` runs
+`ansible/files/lexicon/publish-entries` every quarter of an hour, which
+ingests, sends staging and then production what each has not taken yet, and
+reports each pass to production's books dashboard. The ids of word senses
+live in `/home/almonium/lexicon/data/out/lexicon-s4` on this host only; it is
+in no repository and no backup yet.
+
 The written entries reach the host and leave it through the private
 `almonium-lexicon-data` repository, synced every five minutes
 (`almonium-lexicon-data-sync.timer`). The host uses its own key,

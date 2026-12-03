@@ -1,0 +1,10 @@
+[Unit]
+Description=Almonium dictionary: look for new entries to publish every quarter of an hour
+
+[Timer]
+OnBootSec=10min
+OnUnitInactiveSec=15min
+AccuracySec=30
+
+[Install]
+WantedBy=timers.target

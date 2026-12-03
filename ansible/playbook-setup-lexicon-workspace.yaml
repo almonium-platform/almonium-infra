@@ -169,6 +169,8 @@
         - almonium-lexicon-writers.timer
         - almonium-lexicon-data-sync.service
         - almonium-lexicon-data-sync.timer
+        - almonium-lexicon-publish.service
+        - almonium-lexicon-publish.timer
       become: true
 
     - name: Start the writers' timer
@@ -182,6 +184,27 @@
     - name: Start the entries' five-minute sync
       ansible.builtin.systemd:
         name: almonium-lexicon-data-sync.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+      become: true
+
+    # New entries go into the staging and production backends from here, every quarter of an
+    # hour (files/lexicon/publish-entries says how). data/out/lexicon-s4 holds the ids of the
+    # senses and is on this host only: a host set up anew ingests from nothing, which gives a
+    # rewritten sense a new id.
+    - name: Install the program that publishes new entries to the backends
+      ansible.builtin.copy:
+        src: lexicon/publish-entries
+        dest: /usr/local/sbin/almonium-lexicon-publish-entries
+        owner: root
+        group: root
+        mode: "0755"
+      become: true
+
+    - name: Start the publish timer
+      ansible.builtin.systemd:
+        name: almonium-lexicon-publish.timer
         enabled: true
         state: started
         daemon_reload: true
