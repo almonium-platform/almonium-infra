@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Put the dictionary's new entries into the staging and production backends, by itself.
+"""Put the dictionary's new entries into the one dictionary both backends read, by itself.
 
 The written entries are files (the almonium-lexicon-data repository, synced here every five
 minutes). A backend serves them from its own database, which a publish pass fills: the free
@@ -8,14 +8,16 @@ in data/out/lexicon-s4), and publish_entries.py sends them. A timer runs this ev
 
 - nothing is done unless the entries changed since the last pass, or a pass was asked for on
   production's books dashboard;
-- staging goes first, and production is skipped when staging refused whole batches or took
-  nothing, so a backend that cannot read the entries is found on staging;
+- they go to production's API only: staging reads the same tables and must not be written
+  through (the backend's docs/LEXICON.md, "One dictionary for both environments");
+- the index of spellings (publish_spellings.py, five million rows, some minutes) is sent when
+  the Wiktionary index on this host changed, not on every pass;
 - only entries a backend has not taken yet, or that changed, are sent (--changed-only); a pass
   asked for on the dashboard sends everything;
 - every pass is told to the dashboard, which shows when it ran and what was accepted.
 
-Each backend's publisher secret is read from that environment's running books container for the
-length of the call. It is never written down or printed.
+The publisher secret is read from production's running books container for the length of the
+call. It is never written down or printed.
 """
 import json
 import re
@@ -29,10 +31,9 @@ CHECKOUT = HOME / "almonium-be"
 PYTHON = str(HOME / "venv" / "bin" / "python")
 DATA_GIT = HOME / "almonium-lexicon-data" / ".git"
 STATE = HOME / "data" / "publish-state.json"
-BACKENDS = {
-    "staging": "https://staging.api.almonium.com/v1",
-    "prod": "https://api.almonium.com/v1",
-}
+BACKENDS = {"prod": "https://api.almonium.com/v1"}
+INDEX = HOME / "data" / "wiktionary"
+SPELLINGS = HOME / "data" / "spellings-state.json"
 
 
 def run(*command, text_in=None, env=None, cwd=None):
@@ -90,7 +91,35 @@ def publish(target, languages, changed_only):
     return counts(f"{done.stdout}\n{done.stderr}")
 
 
+def spellings():
+    """Send the index of spellings when its files changed since it was last sent whole. A failed
+    send leaves the mark as it was, so the next pass tries again."""
+    marks = {path.name: [path.stat().st_mtime_ns, path.stat().st_size] for path in sorted(INDEX.glob("??.tsv"))}
+    try:
+        sent = json.loads(SPELLINGS.read_text())
+    except (OSError, json.JSONDecodeError):
+        sent = None
+    if not marks or marks == sent:
+        return True
+    web = web_container("prod")
+    secret = run("docker", "exec", web, "printenv", "ALMONIUM_BOOKS_PUBLISHER_SECRET").stdout.strip() if web else ""
+    if not secret:
+        print("spellings: no publisher secret to read from production's books container")
+        return False
+    done = run("nice", "-n", "15", PYTHON, "scripts/lexicon_research/publish_spellings.py", "--backend", BACKENDS["prod"],
+               cwd=CHECKOUT, env={"PATH": "/usr/bin:/bin", "ALMONIUM_BOOKS_PUBLISHER_SECRET": secret})
+    said = (done.stdout or "").strip().splitlines()
+    for line in said[-6:]:
+        print(f"spellings: {line}")
+    if done.returncode != 0:
+        print(f"spellings: failed: {(done.stderr or '').strip()[-400:]}")
+        return False
+    SPELLINGS.write_text(json.dumps(marks))
+    return True
+
+
 def main():
+    spelled = spellings()
     page = web_container("prod")
     head = run("git", f"--git-dir={DATA_GIT}", "rev-parse", "HEAD").stdout.strip()
     state = json.loads(STATE.read_text()) if STATE.is_file() else {}
@@ -103,7 +132,7 @@ def main():
             asked = []
     new_entries = bool(head) and head != state.get("head")
     if not new_entries and not asked:
-        return 0
+        return 0 if spelled else 1
 
     # ingest derives again only what changed; once a day every entry, in case a rule's input is one
     # it does not know to watch
@@ -113,13 +142,13 @@ def main():
     if ingest.returncode != 0:
         why = f"ingest_v4.py failed: {(ingest.stderr or ingest.stdout).strip()[-600:]}"
         print(why)
-        for one in asked or [{"target": "staging"}]:
+        for one in asked or [{"target": "prod"}]:
             tell(page, {**one, "status": "failed", "error": why, "last_line": why[:300]})
         return 1
 
     failed = False
     if new_entries:
-        for target in ("staging", "prod"):
+        for target in BACKENDS:
             known = refused_before(target)
             accepted, rejected, batches, skipped, line = publish(target, "", changed_only=True)
             print(f"{target}: {line}; {skipped} unchanged, not sent")
@@ -131,8 +160,7 @@ def main():
                 tell(page, {"target": target, "status": "succeeded" if usable else "failed", "accepted": accepted,
                             "rejected": rejected, "last_line": f"{line}; {skipped} unchanged, not sent"})
             if not usable:
-                print(f"{target} could not take the entries; nothing sent further")
-                break
+                print(f"{target} could not take the entries")
         if not failed:
             STATE.write_text(json.dumps({"head": head, "whole": today}))
 
@@ -144,7 +172,7 @@ def main():
         print(f"asked on the page, {one['target']}: {line}")
         tell(page, {**one, "status": "failed" if rejected or batches else "succeeded", "accepted": accepted,
                     "rejected": rejected, "last_line": line})
-    return 1 if failed else 0
+    return 1 if failed or not spelled else 0
 
 
 if __name__ == "__main__":
