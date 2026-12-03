@@ -152,7 +152,7 @@ processor's API.
 
 New entries go into the staging and production backends from this host by
 themselves: `almonium-lexicon-publish.timer` runs
-`ansible/files/lexicon/publish-entries` every quarter of an hour, which
+`ansible/files/lexicon/publish-entries` every five minutes, which
 ingests, sends staging and then production what each has not taken yet, and
 reports each pass to production's books dashboard. The ids of word senses
 live in `/home/almonium/lexicon/data/out/lexicon-s4` on this host only; it is

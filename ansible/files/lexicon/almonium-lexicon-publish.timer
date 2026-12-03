@@ -1,9 +1,9 @@
 [Unit]
-Description=Almonium dictionary: look for new entries to publish every quarter of an hour
+Description=Almonium dictionary: look for new entries to publish every five minutes
 
 [Timer]
 OnBootSec=10min
-OnUnitInactiveSec=15min
+OnUnitInactiveSec=5min
 AccuracySec=30
 
 [Install]

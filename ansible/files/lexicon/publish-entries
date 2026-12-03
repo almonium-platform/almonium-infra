@@ -4,8 +4,7 @@
 The written entries are files (the almonium-lexicon-data repository, synced here every five
 minutes). A backend serves them from its own database, which a publish pass fills: the free
 ingest step derives the clean entries (it owns the stable ids of senses, kept only on this host
-in data/out/lexicon-s4), and publish_entries.py sends them. A timer runs this every quarter of
-an hour:
+in data/out/lexicon-s4), and publish_entries.py sends them. A timer runs this every five minutes:
 
 - nothing is done unless the entries changed since the last pass, or a pass was asked for on
   production's books dashboard;
