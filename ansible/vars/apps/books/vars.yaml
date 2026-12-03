@@ -13,6 +13,7 @@ shared:
     live: "2g"
     sync: "2g"
     plans: "3g"
+    asks: "4g"
     planner: "2g"
     aligner: "2560m"
 

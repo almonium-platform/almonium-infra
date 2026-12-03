@@ -125,6 +125,11 @@ deployed slot runs a `sync` service that every 15 minutes pulls from the
 environments in its `sync_peers`, and a removal reaches the other copies a day
 after it was made. The laptop pushes to both, since neither can reach it.
 
+Single questions from outside the processor (a dictionary writer's word) have
+their own container, `asks`: one process when idle, up to four as questions
+queue (`--autoscale=4,1`), 4 GB at most (`memory_limits.asks`). They do not
+wait behind a book job.
+
 Production's books stack also runs a `plans` worker and a `planner` loop
 (`deployments.prod.plans` in `ansible/vars/apps/books/vars.yaml`): the jobs
 that call the owner's Codex and Claude plans, on the sign-ins kept on the host

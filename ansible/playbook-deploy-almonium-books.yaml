@@ -191,6 +191,14 @@
         state: absent
       when: previous_slot != deploy_slot
 
+    # A question is seconds; the container's own five-minute allowance covers the ones in hand.
+    - name: Remove previous asks container
+      community.docker.docker_container:
+        name: "almonium_books_asks_{{ deploy_environment }}_{{ previous_slot }}"
+        state: absent
+        stop_timeout: 300
+      when: previous_slot != deploy_slot
+
     - name: Let the previous plans worker finish its job, then remove it
       ansible.builtin.shell: |
         name="almonium_books_plans_{{ deploy_environment }}_{{ previous_slot }}"

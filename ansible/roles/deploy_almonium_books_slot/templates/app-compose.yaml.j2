@@ -60,6 +60,8 @@ x-books-environment: &books-environment
   FACTORY_WANTED_QUEUE: "false"
   # covers are chosen on the laptop and arrive by sync; judged here too, each was paid twice
   COVER_JUDGE: ""
+  # single questions go to the `asks` container below, not behind a book on `plans`
+  ASK_QUEUE: "asks"
   # where a dictionary writer on this host hands its requests (playbook-setup-lexicon-workspace)
   LEXICON_GATEWAY_URL: {{ ("https://" ~ app_cfg.hostname ~ "/api/v1") | to_json }}
 {% endif %}
@@ -206,6 +208,34 @@ services:
       - db-net
     restart: unless-stopped
     mem_limit: {{ books.shared.memory_limits.plans | to_json }}
+
+  # Single questions from outside the processor (the processor's ASK_QUEUE): a dictionary
+  # writer's word, seconds each. They have this container so that they do not wait behind a
+  # book on `plans`. One process when idle, up to four as questions queue; a call is mostly
+  # waiting on the provider, so the limit is memory (some 0.8 GB a running CLI), not cores.
+  asks:
+    image: "{{ deploy_image_reference }}"
+    container_name: "almonium_books_asks_{{ deploy_environment }}_{{ deploy_slot }}"
+    user: {{ app_cfg.plans.user | to_json }}
+    command:
+      - celery
+      - -A
+      - almonium_book_processor.config
+      - worker
+      - --loglevel=INFO
+      - --autoscale=4,1
+      - --prefetch-multiplier=1
+      - --queues=asks
+      - "--hostname=asks-oci@%h"
+    # told to stop, it finishes the questions in hand; one is a minute or two at most
+    stop_grace_period: 5m
+    environment: *books-plans-environment
+    volumes: *books-plans-volumes
+    networks:
+      - broker-net
+      - db-net
+    restart: unless-stopped
+    mem_limit: {{ books.shared.memory_limits.asks | to_json }}
 
   # Every 15 minutes: record each plan's meter, then one factory pass (report the books
   # under way, start the next opened book if the plans have room). The laptop does the same
