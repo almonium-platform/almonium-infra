@@ -184,16 +184,16 @@ backend reaches it through the S3 API with the `almonium-audio-backend` token,
 whose key pair sits under `audio.s3` in the shared Almonium vault; the endpoint
 and bucket name are plain values in `ansible/vars/apps/almonium/vars.yaml`.
 
-The Books processor also reads the backend's `lexicon` schema of its own
-environment to resolve lexeme and sense ids, through a read-only PostgreSQL
-role (`almonium_books_lexicon_<environment>`) that can connect to the backend
-database and select from that one schema and nothing else. The DB stack
-declares it under `postgres_reader_grants` in `ansible/vars/stacks/db/vars.yaml`
-and creates the role, the schema and its grants; the password is
-`postgres_reader_passwords` in the DB vault and `books.lexicon_db.password` in
-each environment's Almonium vault. Adding or rotating one is therefore a vault
-edit followed by the **Deploy Postgres DB** workflow, then a Books deployment to
-pick up `LEXICON_DATABASE_URL`.
+The Books processor also reads the dictionary to resolve lexeme and sense ids,
+straight from its database: a read-only PostgreSQL role
+(`almonium_books_lexicon_<environment>`) that can connect to `almonium_lexicon`
+and select from its `lexicon` schema and nothing else. The DB stack declares it
+under `postgres_reader_grants` in `ansible/vars/stacks/db/vars.yaml` and creates
+the role, the schema and its grants; the password is `postgres_reader_passwords`
+in the DB vault and `books.lexicon_db.password` in the environment's Almonium
+vault. Adding or rotating one is therefore a vault edit followed by the
+**Deploy Postgres DB** workflow, then a Books deployment to pick up
+`LEXICON_DATABASE_URL`.
 
 ## The dictionary service
 

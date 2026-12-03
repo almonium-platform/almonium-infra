@@ -58,10 +58,10 @@ deployments:
     db:
       name: "almonium_books"
       username: "almonium_books_prod"
-    # The backend's database of the same environment, read through the reader
-    # role the DB stack creates (postgres_reader_grants); only its lexicon schema.
+    # The dictionary's database, read through the reader role the DB stack
+    # creates (postgres_reader_grants); only its lexicon schema.
     lexicon_db:
-      name: "almonium"
+      name: "almonium_lexicon"
       username: "almonium_books_lexicon_prod"
     rabbitmq:
       username: "almonium_books_prod"
