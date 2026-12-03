@@ -1,5 +1,5 @@
 [Unit]
-Description=Almonium dictionary: put new entries into the staging and production backends
+Description=Almonium dictionary: put new entries into the dictionary service
 Wants=network-online.target
 After=network-online.target docker.service
 
