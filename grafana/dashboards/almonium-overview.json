@@ -903,7 +903,7 @@
     },
     {
       "type": "logs",
-      "title": "studio and worker errors",
+      "title": "Studio and worker errors",
       "id": 18,
       "datasource": {
         "type": "loki",
@@ -2332,7 +2332,7 @@
         "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
-      "description": "Book jobs hold one delivery for hours, so a steady 1 on the Books queue is normal.",
+      "description": "Book jobs hold one delivery for hours, so a steady 1 on the studio's queue is normal.",
       "targets": [
         {
           "refId": "A",

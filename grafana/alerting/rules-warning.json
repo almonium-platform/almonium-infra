@@ -66,8 +66,8 @@
       ]
     },
     {
-      "uid": "alm-books-errors",
-      "title": "studio logging errors",
+      "uid": "alm-studio-errors",
+      "title": "Studio logging errors",
       "condition": "C",
       "for": "0s",
       "noDataState": "OK",
