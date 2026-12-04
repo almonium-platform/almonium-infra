@@ -825,7 +825,7 @@
         "type": "loki",
         "uid": "grafanacloud-logs"
       },
-      "description": "From Loki, so it also covers the Books processor and worker.",
+      "description": "From Loki, so it also covers the studio and worker.",
       "targets": [
         {
           "refId": "A",
@@ -903,7 +903,7 @@
     },
     {
       "type": "logs",
-      "title": "Books processor and worker errors",
+      "title": "studio and worker errors",
       "id": 18,
       "datasource": {
         "type": "loki",
@@ -917,7 +917,7 @@
             "type": "loki",
             "uid": "grafanacloud-logs"
           },
-          "expr": "{app=~\"almonium_books.*\", env=\"$env\", level=~\"ERROR|WARNING|CRITICAL\"}",
+          "expr": "{app=~\"almonium_studio.*\", env=\"$env\", level=~\"ERROR|WARNING|CRITICAL\"}",
           "legendFormat": ""
         }
       ],

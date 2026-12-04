@@ -134,7 +134,7 @@ discovery.docker "containers" {
 }
 
 // Container names follow <app>[_<env>][_<slot>], e.g. almonium_prod_green,
-// almonium_books_worker_staging_blue, almonium_fe_prod, rabbitmq.
+// almonium_studio_worker_staging_blue, almonium_fe_prod, rabbitmq.
 discovery.relabel "names" {
   targets = discovery.docker.containers.targets
 

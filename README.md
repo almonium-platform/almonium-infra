@@ -14,7 +14,7 @@ GitHub Actions triggers the relevant deployment playbooks.
 | --- | --- |
 | Edge | Traefik, HTTPS certificates via Porkbun DNS-01 |
 | Shared application services | PostgreSQL with PgBouncer, RabbitMQ |
-| Applications | Almonium (prod and staging), the Almonium dictionary service (one for both), Almonium Books (prod and staging), FamSub, Secundor sync |
+| Applications | Almonium (prod and staging), the Almonium dictionary service (one for both), Almonium Studio, FamSub, Secundor sync |
 | Frontends and static sites | Almonium FE, FamSub FE, TG Voices, Cosmos |
 | Personal services | Emby and Syncthing |
 
@@ -23,13 +23,16 @@ iOS and Android client. It uses the shared Almonium API with Firebase bearer
 authentication and is distributed through Expo/EAS and native app stores; it is
 not currently a server-hosted service in this repository.
 
-"Almonium Books" is the studio: the service that makes the books and their
+Almonium Studio is where content is made: it produces the books and their
 levels, answers the dictionary writers' AI calls and holds the dashboard that
-runs them. Since 4 December 2026 it is `studio.almonium.com` and its repository
-is `almonium-studio` (before: `books.almonium.com`, which still answers, and
-`almonium-book-processor`). What was named before that day keeps `books` in its
-name here: the roles, the containers, the databases, the vault keys and the
-image (`ghcr.io/almonium-platform/almonium-book-processor`).
+runs them. There is one, `studio.almonium.com`, from the repository
+`almonium-studio`; staging's backend reads it too. Until 4 December 2026 it was
+"Almonium Books" (`almonium-book-processor`, `books.almonium.com`), and the
+role, the playbook, the containers, the database, the RabbitMQ vhost, the media
+folder and the vault keys had `books` where they now have `studio`. Staging had
+a studio of its own until that day: its database `almonium_books_staging`, its
+roles and vhost and `/home/almonium/books/staging` are left on the server,
+unmanaged, for the owner to drop.
 
 Shared services are deliberately shared by projects, with separate PostgreSQL
 databases/users and RabbitMQ vhosts/users per application environment.
@@ -109,21 +112,21 @@ repositories can invoke the same server-side conventions.
   ```
 
 - Persistent data is outside disposable containers: PostgreSQL backups live in
-  `/opt/db/backups`; Almonium Books uploads live under
-  `/home/almonium/books/<environment>/media`; Emby and media data live on
+  `/opt/db/backups`; Almonium Studio uploads live under
+  `/home/almonium/studio/<environment>/media`; Emby and media data live on
   host-mounted paths.
 
-Almonium Books uses the existing PostgreSQL and RabbitMQ containers, with a
+Almonium Studio uses the existing PostgreSQL and RabbitMQ containers, with a
 separate logical database/user and vhost/user for each environment. Production's
 database is backed up daily (see PostgreSQL backups below); staging's is not.
-Neither environment's media directory (`/home/almonium/books/<environment>/media`,
+Neither environment's media directory (`/home/almonium/studio/<environment>/media`,
 the uploaded source EPUBs) is backed up: a purged book's text can be restored
 from the database dump, its source file only from another environment's copy.
 
 Reviewed editions reach staging and production by promotion from another Books
 environment, never by reprocessing. Each environment accepts the promotion
 secret under `books.promotion_secrets.<environment>` in the shared Almonium
-vault; `promotion_targets` in `ansible/vars/apps/books/vars.yaml` says where an
+vault; `promotion_targets` in `ansible/vars/apps/studio/vars.yaml` says where an
 environment may push or pull (staging and production each name the other). A
 laptop that promotes carries the targets' secrets in its local `.env`.
 
@@ -139,12 +142,12 @@ queue (`--autoscale=4,1`), 4 GB at most (`memory_limits.asks`). They do not
 wait behind a book job.
 
 Production's books stack also runs a `plans` worker and a `planner` loop
-(`deployments.prod.plans` in `ansible/vars/apps/books/vars.yaml`): the jobs
+(`deployments.prod.plans` in `ansible/vars/apps/studio/vars.yaml`): the jobs
 that call the owner's Codex and Claude plans, on the sign-ins kept on the host
 under `~/.local/share/almonium-factory-pilot`, one job at a time. A deploy
 does not cut such a job off: the previous slot's `plans` container is told to
 stop and left to finish, for up to six hours, and removed when it exits. So
-one `almonium_books_plans_prod_<previous slot>` container outliving a deploy
+one `almonium_studio_plans_prod_<previous slot>` container outliving a deploy
 is expected, not a leftover slot; do not remove it by hand.
 
 The dictionary's workspace on the host is `/home/almonium/lexicon`, set up by
@@ -154,7 +157,7 @@ changed): the backend repository's scripts, their Python, the Wiktionary index
 (built there from kaikki.org when a language has none) and `data/out`, the
 written entries. The same playbook installs the writers' systemd units and a
 two-minute timer (`ansible/files/lexicon/`): writers are switched on the
-Entries section of production's books dashboard, the timer makes the host
+Entries section of production's studio dashboard, the timer makes the host
 match it, and each writer hands its words to the AI container through the
 processor's API.
 
@@ -163,7 +166,7 @@ production and staging both ask) from this host by themselves:
 `almonium-lexicon-publish.timer` runs `ansible/files/lexicon/publish-entries`
 every five minutes, which ingests, sends the service what it has not taken
 yet, loads the index of spellings when the Wiktionary index on the host
-changed, and reports each pass to production's books dashboard (which still
+changed, and reports each pass to production's studio dashboard (which still
 calls the target "prod"). The ids of word senses
 live in the clean entries, `/home/almonium/lexicon/data/out/lexicon-s4`, which
 are in the entries' repository since 3 December 2026.
@@ -201,9 +204,9 @@ backend reaches it through the S3 API with the `almonium-audio-backend` token,
 whose key pair sits under `audio.s3` in the shared Almonium vault; the endpoint
 and bucket name are plain values in `ansible/vars/apps/almonium/vars.yaml`.
 
-The Books processor also reads the dictionary to resolve lexeme and sense ids,
+The studio also reads the dictionary to resolve lexeme and sense ids,
 straight from its database: a read-only PostgreSQL role
-(`almonium_books_lexicon_<environment>`) that can connect to `almonium_lexicon`
+(`almonium_studio_lexicon_<environment>`) that can connect to `almonium_lexicon`
 and select from its `lexicon` schema and nothing else. The DB stack declares it
 under `postgres_reader_grants` in `ansible/vars/stacks/db/vars.yaml` and creates
 the role, the schema and its grants; the password is `postgres_reader_passwords`
@@ -244,7 +247,7 @@ this order:
 2. Release the service (its repository's pipeline): its migration makes the
    tables, and `https://lexicon.almonium.com/v1/actuator/health` answers.
 3. Stop the host's publish timer, run the move workflow, and check its counts.
-4. Point the Books processor's reader at the new database (the reader grant in
+4. Point the studio's reader at the new database (the reader grant in
    the DB stack and `lexicon_db.name` in the Books vars), run **Deploy Postgres
    DB**, and redeploy Books.
 5. Release the backends that ask the service (production first is not required:
@@ -255,16 +258,16 @@ this order:
 The backends' old `lexicon` schemas stay where they are until a later backend
 release drops them; nothing reads them after step 5.
 The books exist once as well. Staging's backend reads production's processor
-(`deployments.staging.books_processor_url` in `ansible/vars/apps/almonium/vars.yaml`)
+(`deployments.staging.studio_url` in `ansible/vars/apps/almonium/vars.yaml`)
 and is read-only towards it (`books_read_only`): an import or a wanted book
 asked for on staging is refused by the backend, not made in production.
 Production's processor tells staging's backend of every publication,
 withdrawal and cover decision (`deployments.prod.api_mirror_urls` in
-`ansible/vars/apps/books/vars.yaml`), so both show one library.
+`ansible/vars/apps/studio/vars.yaml`), so both show one library.
 
-The Books processor also reads the backend's `lexicon` schema
+The studio also reads the backend's `lexicon` schema
 to resolve lexeme and sense ids, through a read-only PostgreSQL
-role (`almonium_books_lexicon_<environment>`) that can connect to the backend
+role (`almonium_studio_lexicon_<environment>`) that can connect to the backend
 database and select from that one schema and nothing else. The DB stack
 declares it under `postgres_reader_grants` in `ansible/vars/stacks/db/vars.yaml`
 and creates the role, the schema and its grants; the password is
@@ -286,8 +289,8 @@ ships everything to the Grafana Cloud stack at <https://almonium.grafana.net>:
 - RabbitMQ's built-in Prometheus plugin at `rabbitmq:15692`;
 - logs from Almonium's containers, the services it depends on (Traefik,
   PostgreSQL, PgBouncer, RabbitMQ) and Alloy itself, labelled `container`,
-  `app`, `env`, `slot` and `level` (container `almonium_books_worker_prod_blue`
-  becomes `app=almonium_books_worker, env=prod, slot=blue`). Grafana Cloud
+  `app`, `env`, `slot` and `level` (container `almonium_studio_worker_prod_blue`
+  becomes `app=almonium_studio_worker, env=prod, slot=blue`). Grafana Cloud
   keeps them for 14 days, longer than the host's Docker log rotation. The
   other tenants report resource metrics only; to ship one's logs, add its
   `app` to the `discovery.relabel "logs"` filter in the Alloy config.

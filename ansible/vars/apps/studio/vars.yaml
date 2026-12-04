@@ -1,7 +1,7 @@
 shared:
   internal_port: "8000"
   embedding_model: "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-  # The GPUs the Modal embeddings app (book processor modal_apps/embeddings.py) is deployed
+  # The GPUs the Modal embeddings app (studio modal_apps/embeddings.py) is deployed
   # with, in its order of preference; the worker prices each call at the card that ran it.
   modal_embedding_gpus: "L4,A10,L40S"
   # A ceiling per container, so one that runs away is killed and restarted by Docker instead
@@ -20,31 +20,28 @@ shared:
 deployments:
   prod:
     hostname: "studio.almonium.com"
-    # The name it had until 4 December 2026, when it made only books. It still answers, for the
-    # callers that have not been moved: a backend not yet redeployed, the laptop's sync.
-    former_hostnames: ["books.almonium.com"]
     almonium_api_url: "https://api.almonium.com/v1"
     # Other backends told of every publication, withdrawal and cover decision, so that they
     # show the same library. Staging's backend is one: it has no processor of its own. A
     # mirror that fails is logged and holds nothing up; the factory, the rights check and
     # the reports of an import go to almonium_api_url alone.
     api_mirror_urls: ["https://staging.api.almonium.com/v1"]
-    # Staging is a target so production can sync with it: each pulls what the other
-    # changed (book processor docs/SYNC.md). Promotion by hand still goes staging → prod.
-    promotion_targets: ["staging"]
+    # Nothing is promoted from here: there is one deployed studio (staging had its own until
+    # 4 December 2026), and the laptop pushes to it.
+    promotion_targets: []
     # The environments this one keeps its published library in step with, by pulling. None
     # since 1 December 2026: every book is made on the owner's laptop, which pushes to both,
     # and staging and production pulling from each other flagged the laptop's own earlier
     # versions as conflicts. The sync service still publishes what is ready here.
     sync_peers: []
     # "local" embeds on this host's CPU; "modal" sends public text to a Modal GPU
-    # (book processor docs/MODAL.md), with the token in almonium_shared.books.modal. Both
+    # (studio docs/MODAL.md), with the token in almonium_shared.studio.modal. Both
     # environments share the workspace's free credits; each caps its own month at the
     # processor's MODAL_MONTHLY_BUDGET_USD and Modal's $0 spend limit caps the sum.
     embedding_backend: "modal"
     # The levels of the books readers open here are made here (2026-12-02), so they do not
     # wait for the owner's laptop: a `plans` worker runs the jobs that call a plan's CLI and a
-    # `planner` loop reads the meters and starts the next book (book processor
+    # `planner` loop reads the meters and starts the next book (studio
     # catalog/factory.py). The Codex and Claude programs and their sign-ins live on the host,
     # put there by the owner (`codex login`, `claude auth login`), and are mounted in at their
     # own paths. One job at a time, one call at a time: on 2026-12-01 about 28 Codex calls at
@@ -61,35 +58,16 @@ deployments:
       difficulty_judges: "claude-code:claude-opus-5-5,codex:gpt-6.1-sol"
       fidelity_auditors: "claude-code:claude-opus-5-5,codex:gpt-6.1-sol:medium"
       factory_levels: "B2,B1"
-    media_root: "/home/almonium/books/prod/media"
-    model_cache_root: "/home/almonium/books/prod/models"
+    media_root: "/home/almonium/studio/prod/media"
+    model_cache_root: "/home/almonium/studio/prod/models"
     db:
-      name: "almonium_books"
-      username: "almonium_books_prod"
+      name: "almonium_studio"
+      username: "almonium_studio_prod"
     # The dictionary's database, read through the reader role the DB stack
     # creates (postgres_reader_grants); only its lexicon schema.
     lexicon_db:
       name: "almonium_lexicon"
-      username: "almonium_books_lexicon_prod"
+      username: "almonium_studio_lexicon_prod"
     rabbitmq:
-      username: "almonium_books_prod"
-      vhost: "/almonium_books_prod"
-
-  staging:
-    hostname: "staging.books.almonium.com"
-    almonium_api_url: "https://staging.api.almonium.com/v1"
-    # Reviewed editions reach production only through staging.
-    promotion_targets: ["prod"]
-    sync_peers: []  # the laptop pushes here; see prod
-    embedding_backend: "modal"
-    media_root: "/home/almonium/books/staging/media"
-    model_cache_root: "/home/almonium/books/staging/models"
-    db:
-      name: "almonium_books_staging"
-      username: "almonium_books_staging"
-    lexicon_db:
-      name: "almonium_staging"
-      username: "almonium_books_lexicon_staging"
-    rabbitmq:
-      username: "almonium_books_staging"
-      vhost: "/almonium_books_staging"
+      username: "almonium_studio_prod"
+      vhost: "/almonium_studio_prod"

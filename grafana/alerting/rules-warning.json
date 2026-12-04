@@ -67,7 +67,7 @@
     },
     {
       "uid": "alm-books-errors",
-      "title": "Books processor logging errors",
+      "title": "studio logging errors",
       "condition": "C",
       "for": "0s",
       "noDataState": "OK",
@@ -77,8 +77,8 @@
         "project": "almonium"
       },
       "annotations": {
-        "summary": "The Books processor or worker logged errors in production.",
-        "description": "Explore: {app=~\"almonium_books.*\", env=\"prod\", level=~\"ERROR|CRITICAL\"}.",
+        "summary": "The studio or worker logged errors in production.",
+        "description": "Explore: {app=~\"almonium_studio.*\", env=\"prod\", level=~\"ERROR|CRITICAL\"}.",
         "runbook_url": "https://almonium.grafana.net/d/almonium-overview"
       },
       "data": [
@@ -91,7 +91,7 @@
           "datasourceUid": "grafanacloud-logs",
           "model": {
             "refId": "A",
-            "expr": "sum(count_over_time({app=~\"almonium_books.*\", env=\"prod\", level=~\"ERROR|CRITICAL\"}[15m]))",
+            "expr": "sum(count_over_time({app=~\"almonium_studio.*\", env=\"prod\", level=~\"ERROR|CRITICAL\"}[15m]))",
             "queryType": "instant"
           }
         },
@@ -524,7 +524,7 @@
           "datasourceUid": "grafanacloud-prom",
           "model": {
             "refId": "A",
-            "expr": "sum by (vhost, queue) (rabbitmq_detailed_queue_consumers{queue!~\".*\\\\.dlq\", vhost=~\"/almonium_prod|/almonium_books_prod\"})",
+            "expr": "sum by (vhost, queue) (rabbitmq_detailed_queue_consumers{queue!~\".*\\\\.dlq\", vhost=~\"/almonium_prod|/almonium_studio_prod\"})",
             "instant": true,
             "range": false
           }

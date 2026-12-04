@@ -11,7 +11,7 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: "{{ rabbitmq_admin_user }}"
       RABBITMQ_DEFAULT_PASS: "{{ rabbitmq_admin_password }}"
-      # The book processor's whole-book audits and adaptations hold one
+      # The studio's whole-book audits and adaptations hold one
       # delivery for hours (Celery acks late); the broker's default 30-minute
       # acknowledgement timeout would kill the worker mid-task. Six hours
       # covers the longest job it runs.

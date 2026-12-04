@@ -7,7 +7,7 @@ ingest step derives the clean entries (it owns the stable ids of senses, kept on
 in data/out/lexicon-s4), and publish_entries.py sends them. A timer runs this every five minutes:
 
 - nothing is done unless the entries changed since the last pass, or a pass was asked for on
-  production's books dashboard;
+  production's studio dashboard;
 - they go to one place, the dictionary service (lexicon.almonium.com), which production and
   staging both ask; no backend holds a dictionary any more. The page still calls that target
   "prod", the name it had when production's backend held it;
@@ -17,7 +17,7 @@ in data/out/lexicon-s4), and publish_entries.py sends them. A timer runs this ev
   asked for on the dashboard sends everything;
 - every pass is told to the dashboard, which shows when it ran and what was accepted.
 
-The publisher secret is read from production's running books container for the length of the
+The publisher secret is read from production's running studio container for the length of the
 call. It is never written down or printed.
 """
 import json
@@ -42,9 +42,9 @@ def run(*command, text_in=None, env=None, cwd=None):
 
 
 def web_container(environment):
-    """The running books web container of an environment, whichever slot it is in."""
+    """The running studio web container of an environment, whichever slot it is in."""
     listed = run("docker", "ps", "--format", "{{.Names}}").stdout.split()
-    names = (f"almonium_books_{environment}_blue", f"almonium_books_{environment}_green")
+    names = (f"almonium_studio_{environment}_blue", f"almonium_studio_{environment}_green")
     return next((name for name in sorted(listed) if name in names), None)
 
 
@@ -81,14 +81,14 @@ def publish(target, languages, changed_only):
     """One publish to a backend: (accepted, rejected, whole batches failed, skipped, last line)."""
     web = web_container(target)
     if web is None:
-        return 0, 0, 1, 0, f"no running books container of {target} to read its publisher secret from"
-    secret = run("docker", "exec", web, "printenv", "ALMONIUM_BOOKS_PUBLISHER_SECRET").stdout.strip()
+        return 0, 0, 1, 0, f"no running studio container of {target} to read its publisher secret from"
+    secret = run("docker", "exec", web, "printenv", "ALMONIUM_STUDIO_PUBLISHER_SECRET").stdout.strip()
     if not secret:
-        return 0, 0, 1, 0, f"{target}'s books container has no publisher secret"
+        return 0, 0, 1, 0, f"{target}'s studio container has no publisher secret"
     command = ["nice", "-n", "15", PYTHON, "scripts/lexicon_research/publish_entries.py", "--backend", BACKENDS[target], "--workers", "2"]
     command += ["--langs", languages] if languages else []
     command += ["--changed-only"] if changed_only else []
-    done = run(*command, cwd=CHECKOUT, env={"PATH": "/usr/bin:/bin", "ALMONIUM_BOOKS_PUBLISHER_SECRET": secret})
+    done = run(*command, cwd=CHECKOUT, env={"PATH": "/usr/bin:/bin", "ALMONIUM_STUDIO_PUBLISHER_SECRET": secret})
     return counts(f"{done.stdout}\n{done.stderr}")
 
 
@@ -103,12 +103,12 @@ def spellings():
     if not marks or marks == sent:
         return True
     web = web_container("prod")
-    secret = run("docker", "exec", web, "printenv", "ALMONIUM_BOOKS_PUBLISHER_SECRET").stdout.strip() if web else ""
+    secret = run("docker", "exec", web, "printenv", "ALMONIUM_STUDIO_PUBLISHER_SECRET").stdout.strip() if web else ""
     if not secret:
-        print("spellings: no publisher secret to read from production's books container")
+        print("spellings: no publisher secret to read from production's studio container")
         return False
     done = run("nice", "-n", "15", PYTHON, "scripts/lexicon_research/publish_spellings.py", "--backend", BACKENDS["prod"],
-               cwd=CHECKOUT, env={"PATH": "/usr/bin:/bin", "ALMONIUM_BOOKS_PUBLISHER_SECRET": secret})
+               cwd=CHECKOUT, env={"PATH": "/usr/bin:/bin", "ALMONIUM_STUDIO_PUBLISHER_SECRET": secret})
     said = (done.stdout or "").strip().splitlines()
     for line in said[-6:]:
         print(f"spellings: {line}")

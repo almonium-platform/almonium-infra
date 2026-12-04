@@ -4,9 +4,9 @@ rapid_api_key: ""
 wordnik_key: ""
 yandex_key: ""
 zepto_api_key: ""
-books:
+studio:
   publisher_secret: ""
-  # What each Books environment accepts from a source that promotes editions to it.
+  # What each Studio environment accepts from a source that promotes editions to it.
   promotion_secrets:
     staging: ""
     prod: ""

@@ -53,11 +53,11 @@
       ansible.builtin.set_fact:
         app_cfg: "{{ almonium.deployments[deploy_environment] }}"
 
-    - name: Validate Books publication secret
+    - name: Validate Studio publication secret
       ansible.builtin.assert:
         that:
-          - almonium_shared.books.publisher_secret | string | length >= 32
-        fail_msg: "Almonium Books publication secret is incomplete."
+          - almonium_shared.studio.publisher_secret | string | length >= 32
+        fail_msg: "Almonium Studio publication secret is incomplete."
 
     - name: Validate audio bucket credentials
       ansible.builtin.assert:

@@ -1,25 +1,25 @@
 http:
   routers:
-    almonium-books-{{ deploy_environment }}:
+    almonium-studio-{{ deploy_environment }}:
       rule: "{% for name in [app_cfg.hostname] + (app_cfg.former_hostnames | default([])) %}Host(`{{ name }}`){% if not loop.last %} || {% endif %}{% endfor %}"
       priority: 1000
       entryPoints:
         - websecure
-      service: almonium-books-{{ deploy_environment }}
+      service: almonium-studio-{{ deploy_environment }}
       middlewares:
-        - almonium-books-{{ deploy_environment }}-slot
+        - almonium-studio-{{ deploy_environment }}-slot
       tls:
         certResolver: porkbun
 
   services:
-    almonium-books-{{ deploy_environment }}:
+    almonium-studio-{{ deploy_environment }}:
       loadBalancer:
         servers:
           - url: >-
-              http://almonium_books_{{ deploy_environment }}_{{ route_slot }}:{{ books.shared.internal_port }}
+              http://almonium_studio_{{ deploy_environment }}_{{ route_slot }}:{{ studio.shared.internal_port }}
 
   middlewares:
-    almonium-books-{{ deploy_environment }}-slot:
+    almonium-studio-{{ deploy_environment }}-slot:
       headers:
         customResponseHeaders:
           X-Almonium-Deploy-Slot: "{{ route_slot }}"

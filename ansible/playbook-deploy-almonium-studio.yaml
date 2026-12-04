@@ -1,16 +1,16 @@
-- name: Deploy Almonium Books application
+- name: Deploy Almonium Studio application
   hosts: almonium
   gather_facts: false
 
   vars:
     infra_root: "/home/almonium/infra"
-    project_name_base: "almonium-books"
+    project_name_base: "almonium-studio"
 
   pre_tasks:
-    - name: Load Books app vars
+    - name: Load Studio app vars
       ansible.builtin.include_vars:
-        name: books
-        file: "{{ playbook_dir }}/vars/apps/books/vars.yaml"
+        name: studio
+        file: "{{ playbook_dir }}/vars/apps/studio/vars.yaml"
 
     - name: Load Almonium shared secrets
       ansible.builtin.include_vars:
@@ -34,26 +34,26 @@
         that:
           - deploy_environment in ["prod", "staging"]
           - (deploy_image_digest | default('')) is match('^sha256:[0-9a-f]{64}$')
-          - almonium_env.books.db.password | string | length > 0
-          - almonium_env.books.lexicon_db.password | string | length > 0
-          - almonium_env.books.rabbitmq.password | string | length > 0
-          - almonium_env.books.django.secret_key | string | length >= 32
-          - almonium_env.books.django.admin_username | string | length > 0
-          - almonium_env.books.django.admin_password | string | length > 0
-          - almonium_shared.books.publisher_secret | string | length >= 32
-          - almonium_shared.books.promotion_secrets[deploy_environment] | string | length >= 32
-        fail_msg: "Books deployment inputs or environment vault values are incomplete."
+          - almonium_env.studio.db.password | string | length > 0
+          - almonium_env.studio.lexicon_db.password | string | length > 0
+          - almonium_env.studio.rabbitmq.password | string | length > 0
+          - almonium_env.studio.django.secret_key | string | length >= 32
+          - almonium_env.studio.django.admin_username | string | length > 0
+          - almonium_env.studio.django.admin_password | string | length > 0
+          - almonium_shared.studio.publisher_secret | string | length >= 32
+          - almonium_shared.studio.promotion_secrets[deploy_environment] | string | length >= 32
+        fail_msg: "Studio deployment inputs or environment vault values are incomplete."
 
     - name: Select deployment configuration
       ansible.builtin.set_fact:
-        app_cfg: "{{ books.deployments[deploy_environment] }}"
+        app_cfg: "{{ studio.deployments[deploy_environment] }}"
         deploy_image_reference: >-
-          ghcr.io/almonium-platform/almonium-book-processor@{{ deploy_image_digest }}
+          ghcr.io/almonium-platform/almonium-studio@{{ deploy_image_digest }}
 
   tasks:
     - name: Set deployment paths
       ansible.builtin.set_fact:
-        color_file_path: "{{ infra_root }}/.next_color_books_{{ deploy_environment }}"
+        color_file_path: "{{ infra_root }}/.next_color_studio_{{ deploy_environment }}"
         docker_compose_project_name: "{{ project_name_base }}_{{ deploy_environment }}"
 
     - name: Read next deployment slot
@@ -67,7 +67,7 @@
     # running beside it (2026-12-01); reading the route deploys over the old slot instead.
     - name: Read live route
       ansible.builtin.slurp:
-        src: "/home/almonium/traefik_dynamic/almonium-books-{{ deploy_environment }}.yaml"
+        src: "/home/almonium/traefik_dynamic/almonium-studio-{{ deploy_environment }}.yaml"
       register: live_route_content
       failed_when: false
 
@@ -101,7 +101,7 @@
 
     - name: Deploy target slot
       ansible.builtin.import_role:
-        name: deploy_almonium_books_slot
+        name: deploy_almonium_studio_slot
 
     - name: Ensure Traefik dynamic configuration directory exists
       ansible.builtin.file:
@@ -112,15 +112,15 @@
 
     - name: Inspect previous web slot
       community.docker.docker_container_info:
-        name: "almonium_books_{{ deploy_environment }}_{{ previous_slot }}"
+        name: "almonium_studio_{{ deploy_environment }}_{{ previous_slot }}"
       register: previous_slot_info
 
     - name: Switch and verify public traffic
       block:
         - name: Point public router at target slot
           ansible.builtin.template:
-            src: "{{ playbook_dir }}/roles/deploy_almonium_books_slot/templates/route.yaml.j2"
-            dest: "/home/almonium/traefik_dynamic/almonium-books-{{ deploy_environment }}.yaml"
+            src: "{{ playbook_dir }}/roles/deploy_almonium_studio_slot/templates/route.yaml.j2"
+            dest: "/home/almonium/traefik_dynamic/almonium-studio-{{ deploy_environment }}.yaml"
             mode: "0644"
           vars:
             route_slot: "{{ deploy_slot }}"
@@ -144,8 +144,8 @@
       rescue:
         - name: Restore previous route
           ansible.builtin.template:
-            src: "{{ playbook_dir }}/roles/deploy_almonium_books_slot/templates/route.yaml.j2"
-            dest: "/home/almonium/traefik_dynamic/almonium-books-{{ deploy_environment }}.yaml"
+            src: "{{ playbook_dir }}/roles/deploy_almonium_studio_slot/templates/route.yaml.j2"
+            dest: "/home/almonium/traefik_dynamic/almonium-studio-{{ deploy_environment }}.yaml"
             mode: "0644"
           vars:
             route_slot: "{{ previous_slot }}"
@@ -154,29 +154,29 @@
 
         - name: Fail after route verification failure
           ansible.builtin.fail:
-            msg: "Books HTTPS health did not confirm the target slot; prior routing was restored."
+            msg: "Studio HTTPS health did not confirm the target slot; prior routing was restored."
 
     - name: Remove previous web container
       community.docker.docker_container:
-        name: "almonium_books_{{ deploy_environment }}_{{ previous_slot }}"
+        name: "almonium_studio_{{ deploy_environment }}_{{ previous_slot }}"
         state: absent
       when: previous_slot != deploy_slot
 
     - name: Remove previous worker container
       community.docker.docker_container:
-        name: "almonium_books_worker_{{ deploy_environment }}_{{ previous_slot }}"
+        name: "almonium_studio_worker_{{ deploy_environment }}_{{ previous_slot }}"
         state: absent
       when: previous_slot != deploy_slot
 
     - name: Remove previous live container
       community.docker.docker_container:
-        name: "almonium_books_live_{{ deploy_environment }}_{{ previous_slot }}"
+        name: "almonium_studio_live_{{ deploy_environment }}_{{ previous_slot }}"
         state: absent
       when: previous_slot != deploy_slot
 
     - name: Remove previous aligner container
       community.docker.docker_container:
-        name: "almonium_books_aligner_{{ deploy_environment }}_{{ previous_slot }}"
+        name: "almonium_studio_aligner_{{ deploy_environment }}_{{ previous_slot }}"
         state: absent
       when: previous_slot != deploy_slot
 
@@ -187,21 +187,21 @@
     # still finishing in the target slot") and its job goes back to the queue.
     - name: Remove previous planner container
       community.docker.docker_container:
-        name: "almonium_books_planner_{{ deploy_environment }}_{{ previous_slot }}"
+        name: "almonium_studio_planner_{{ deploy_environment }}_{{ previous_slot }}"
         state: absent
       when: previous_slot != deploy_slot
 
     # A question is seconds; the container's own five-minute allowance covers the ones in hand.
     - name: Remove previous asks container
       community.docker.docker_container:
-        name: "almonium_books_asks_{{ deploy_environment }}_{{ previous_slot }}"
+        name: "almonium_studio_asks_{{ deploy_environment }}_{{ previous_slot }}"
         state: absent
         stop_timeout: 300
       when: previous_slot != deploy_slot
 
     - name: Let the previous plans worker finish its job, then remove it
       ansible.builtin.shell: |
-        name="almonium_books_plans_{{ deploy_environment }}_{{ previous_slot }}"
+        name="almonium_studio_plans_{{ deploy_environment }}_{{ previous_slot }}"
         docker inspect "$name" >/dev/null 2>&1 || exit 0
         docker stop --time 21600 "$name"
         docker rm "$name"
@@ -212,7 +212,7 @@
 
     - name: Remove previous sync container
       community.docker.docker_container:
-        name: "almonium_books_sync_{{ deploy_environment }}_{{ previous_slot }}"
+        name: "almonium_studio_sync_{{ deploy_environment }}_{{ previous_slot }}"
         state: absent
       when: previous_slot != deploy_slot
 
@@ -226,5 +226,5 @@
     - name: Deployment summary
       ansible.builtin.debug:
         msg: >-
-          Almonium Books {{ deploy_environment }} switched to {{ deploy_slot }}
+          Almonium Studio {{ deploy_environment }} switched to {{ deploy_slot }}
           at {{ app_cfg.hostname }}.

@@ -20,10 +20,10 @@ paddle:
 rabbitmq:
   password: ""
 
-books:
+studio:
   db:
     password: ""
-  # the DB stack's almonium_books_lexicon reader role for this environment
+  # the DB stack's almonium_studio_lexicon reader role for this environment
   lexicon_db:
     password: ""
   rabbitmq:

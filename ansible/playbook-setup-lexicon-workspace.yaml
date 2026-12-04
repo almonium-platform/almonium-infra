@@ -137,7 +137,7 @@
           --work-tree={{ lexicon_home }}/data/out checkout -f main
         creates: "{{ lexicon_home }}/data/out/README.md"
 
-    # Writers are switched on and off on the Entries section of production's books dashboard.
+    # Writers are switched on and off on the Entries section of production's studio dashboard.
     # The processor is in containers, so a timer on the host asks it what the page wants and
     # makes systemd match (files/lexicon/reconcile-writers says how). With no writer on the
     # page it does nothing.
@@ -235,8 +235,8 @@
       become: true
 
     # Production's Entries page shows totals, faults, the broken entries and which machine wrote
-    # what from one file, summed here every quarter of an hour. The books container reads the
-    # folder (deploy_almonium_books_slot mounts it), so it is made here, owned by the writer's
+    # what from one file, summed here every quarter of an hour. The studio's container reads the
+    # folder (deploy_almonium_studio_slot mounts it), so it is made here, owned by the writer's
     # user: Docker would make a missing one as root.
     - name: Make the folder the dictionary's status is written to
       ansible.builtin.file:

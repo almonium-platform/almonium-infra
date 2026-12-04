@@ -1,5 +1,5 @@
 [Unit]
-Description=Almonium dictionary: make the entry writers match production's books dashboard
+Description=Almonium dictionary: make the entry writers match production's studio dashboard
 After=docker.service
 
 [Service]

@@ -18,7 +18,7 @@
       group: "10001"
   become: true
 
-- name: Render Books Compose file
+- name: Render Studio Compose file
   ansible.builtin.template:
     src: app-compose.yaml.j2
     dest: >-
@@ -85,7 +85,7 @@
 # the new worker takes it.
 - name: Clear a plans worker still finishing in the target slot
   community.docker.docker_container:
-    name: "almonium_books_plans_{{ deploy_environment }}_{{ deploy_slot }}"
+    name: "almonium_studio_plans_{{ deploy_environment }}_{{ deploy_slot }}"
     state: absent
     force_kill: true
 

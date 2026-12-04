@@ -1,5 +1,5 @@
 [Unit]
-Description=Almonium dictionary: entry writer %i, set on production's books dashboard
+Description=Almonium dictionary: entry writer %i, set on production's studio dashboard
 After=network-online.target docker.service
 
 [Service]

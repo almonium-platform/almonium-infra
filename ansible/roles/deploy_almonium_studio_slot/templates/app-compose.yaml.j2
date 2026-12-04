@@ -1,36 +1,36 @@
-x-books-environment: &books-environment
+x-studio-environment: &studio-environment
   DEBUG: "false"
-  SECRET_KEY: {{ almonium_env.books.django.secret_key | to_json }}
+  SECRET_KEY: {{ almonium_env.studio.django.secret_key | to_json }}
 {% set hostnames = [app_cfg.hostname] + (app_cfg.former_hostnames | default([])) %}
   ALLOWED_HOSTS: {{ hostnames | join(',') | to_json }}
   CSRF_TRUSTED_ORIGINS: {{ hostnames | map('regex_replace', '^', 'https://') | join(',') | to_json }}
   SECURE_SSL_REDIRECT: "true"
-  DATABASE_URL: {{ ('postgresql://' ~ app_cfg.db.username ~ ':' ~ (almonium_env.books.db.password | urlencode) ~ '@' ~ platform.db.host ~ ':' ~ platform.db.port ~ '/' ~ app_cfg.db.name) | to_json }}
+  DATABASE_URL: {{ ('postgresql://' ~ app_cfg.db.username ~ ':' ~ (almonium_env.studio.db.password | urlencode) ~ '@' ~ platform.db.host ~ ':' ~ platform.db.port ~ '/' ~ app_cfg.db.name) | to_json }}
   # The dictionary's lexicon schema, through a role that may only read it.
-  LEXICON_DATABASE_URL: {{ ('postgresql://' ~ app_cfg.lexicon_db.username ~ ':' ~ (almonium_env.books.lexicon_db.password | urlencode) ~ '@' ~ platform.db.host ~ ':' ~ platform.db.port ~ '/' ~ app_cfg.lexicon_db.name) | to_json }}
-  CELERY_BROKER_URL: {{ ('amqp://' ~ app_cfg.rabbitmq.username ~ ':' ~ (almonium_env.books.rabbitmq.password | urlencode) ~ '@' ~ platform.rabbitmq.host ~ ':' ~ platform.rabbitmq.port ~ '/' ~ (app_cfg.rabbitmq.vhost | urlencode)) | to_json }}
+  LEXICON_DATABASE_URL: {{ ('postgresql://' ~ app_cfg.lexicon_db.username ~ ':' ~ (almonium_env.studio.lexicon_db.password | urlencode) ~ '@' ~ platform.db.host ~ ':' ~ platform.db.port ~ '/' ~ app_cfg.lexicon_db.name) | to_json }}
+  CELERY_BROKER_URL: {{ ('amqp://' ~ app_cfg.rabbitmq.username ~ ':' ~ (almonium_env.studio.rabbitmq.password | urlencode) ~ '@' ~ platform.rabbitmq.host ~ ':' ~ platform.rabbitmq.port ~ '/' ~ (app_cfg.rabbitmq.vhost | urlencode)) | to_json }}
   MEDIA_ROOT: "/app/media"
-  NLP_EMBEDDING_MODEL: {{ books.shared.embedding_model | to_json }}
+  NLP_EMBEDDING_MODEL: {{ studio.shared.embedding_model | to_json }}
   HF_HOME: "/app/models"
   NLP_EMBEDDING_BACKEND: {{ app_cfg.embedding_backend | default('local') | to_json }}
-  MODAL_EMBEDDING_GPUS: {{ books.shared.modal_embedding_gpus | to_json }}
-  MODAL_TOKEN_ID: {{ almonium_shared.books.modal.token_id | default('') | to_json }}
-  MODAL_TOKEN_SECRET: {{ almonium_shared.books.modal.token_secret | default('') | to_json }}
+  MODAL_EMBEDDING_GPUS: {{ studio.shared.modal_embedding_gpus | to_json }}
+  MODAL_TOKEN_ID: {{ almonium_shared.studio.modal.token_id | default('') | to_json }}
+  MODAL_TOKEN_SECRET: {{ almonium_shared.studio.modal.token_secret | default('') | to_json }}
   OPENAI_API_KEY: {{ almonium_shared.openai_key | default('') | to_json }}
   ALMONIUM_API_URL: {{ app_cfg.almonium_api_url | to_json }}
   ALMONIUM_API_MIRROR_URLS: {{ (app_cfg.api_mirror_urls | default([])) | join(',') | to_json }}
-  ALMONIUM_BOOKS_PUBLISHER_SECRET: {{ almonium_shared.books.publisher_secret | to_json }}
+  ALMONIUM_STUDIO_PUBLISHER_SECRET: {{ almonium_shared.studio.publisher_secret | to_json }}
   # Edition promotion: what this environment accepts, and where it may push.
-  ALMONIUM_BOOKS_PROMOTION_TOKEN: {{ almonium_shared.books.promotion_secrets[deploy_environment] | to_json }}
+  ALMONIUM_STUDIO_PROMOTION_TOKEN: {{ almonium_shared.studio.promotion_secrets[deploy_environment] | to_json }}
 {% set promotion_targets = [] %}
 {% for target in app_cfg.promotion_targets %}
-{% set _ = promotion_targets.append(target ~ '=https://' ~ books.deployments[target].hostname) %}
+{% set _ = promotion_targets.append(target ~ '=https://' ~ studio.deployments[target].hostname) %}
 {% endfor %}
-  ALMONIUM_BOOKS_PROMOTION_TARGETS: {{ promotion_targets | join(',') | to_json }}
+  ALMONIUM_STUDIO_PROMOTION_TARGETS: {{ promotion_targets | join(',') | to_json }}
 {% for target in app_cfg.promotion_targets %}
-  ALMONIUM_BOOKS_PROMOTION_TOKEN_{{ target | upper }}: {{ almonium_shared.books.promotion_secrets[target] | to_json }}
+  ALMONIUM_STUDIO_PROMOTION_TOKEN_{{ target | upper }}: {{ almonium_shared.studio.promotion_secrets[target] | to_json }}
 {% endfor %}
-  # Sync between environments (book processor docs/SYNC.md): a deployed environment pulls
+  # Sync between environments (studio docs/SYNC.md): a deployed environment pulls
   # from its peers and never pushes; the laptop, which nobody can reach, pushes to both.
   SYNC_PEERS: {{ (app_cfg.sync_peers | default([])) | join(',') | to_json }}
   SYNC_PUSH: "false"
@@ -75,17 +75,17 @@ x-books-environment: &books-environment
   # no publish bar here: production's page is where the dictionary's passes show
   LEXICON_PUBLISH_TARGETS: ""
 {% endif %}
-  DJANGO_SUPERUSER_USERNAME: {{ almonium_env.books.django.admin_username | to_json }}
-  DJANGO_SUPERUSER_EMAIL: {{ almonium_env.books.django.admin_email | to_json }}
-  DJANGO_SUPERUSER_PASSWORD: {{ almonium_env.books.django.admin_password | to_json }}
+  DJANGO_SUPERUSER_USERNAME: {{ almonium_env.studio.django.admin_username | to_json }}
+  DJANGO_SUPERUSER_EMAIL: {{ almonium_env.studio.django.admin_email | to_json }}
+  DJANGO_SUPERUSER_PASSWORD: {{ almonium_env.studio.django.admin_password | to_json }}
 
 services:
   app:
     image: "{{ deploy_image_reference }}"
-    container_name: "almonium_books_{{ deploy_environment }}_{{ deploy_slot }}"
-    environment: *books-environment
+    container_name: "almonium_studio_{{ deploy_environment }}_{{ deploy_slot }}"
+    environment: *studio-environment
     ports:
-      - "127.0.0.1:{{ local_healthcheck_port }}:{{ books.shared.internal_port }}"
+      - "127.0.0.1:{{ local_healthcheck_port }}:{{ studio.shared.internal_port }}"
     volumes:
       - "{{ app_cfg.media_root }}:/app/media"
       - "{{ app_cfg.model_cache_root }}:/app/models"
@@ -106,7 +106,7 @@ services:
           import urllib.request;
           urllib.request.urlopen(
           urllib.request.Request(
-          'http://localhost:{{ books.shared.internal_port }}/healthz/',
+          'http://localhost:{{ studio.shared.internal_port }}/healthz/',
           headers={
           'Host': '{{ app_cfg.hostname }}',
           'X-Forwarded-Proto': 'https'
@@ -116,11 +116,11 @@ services:
       timeout: 3s
       retries: 5
     restart: unless-stopped
-    mem_limit: {{ books.shared.memory_limits.app | to_json }}
+    mem_limit: {{ studio.shared.memory_limits.app | to_json }}
 
   worker:
     image: "{{ deploy_image_reference }}"
-    container_name: "almonium_books_worker_{{ deploy_environment }}_{{ deploy_slot }}"
+    container_name: "almonium_studio_worker_{{ deploy_environment }}_{{ deploy_slot }}"
     command:
       - celery
       - -A
@@ -128,7 +128,7 @@ services:
       - worker
       - --loglevel=INFO
       - --concurrency=1
-    environment: *books-environment
+    environment: *studio-environment
     volumes:
       - "{{ app_cfg.media_root }}:/app/media"
       - "{{ app_cfg.model_cache_root }}:/app/models"
@@ -136,14 +136,14 @@ services:
       - broker-net
       - db-net
     restart: unless-stopped
-    mem_limit: {{ books.shared.memory_limits.worker | to_json }}
+    mem_limit: {{ studio.shared.memory_limits.worker | to_json }}
 
   # A reader waiting for a book (the processor's LIVE_QUEUE, "live"): the fetch and
   # the steps up to readable text, nothing else, so the worker above never stands
   # in front of them. One book at a time; about 0.7 GB with the language models loaded.
   live:
     image: "{{ deploy_image_reference }}"
-    container_name: "almonium_books_live_{{ deploy_environment }}_{{ deploy_slot }}"
+    container_name: "almonium_studio_live_{{ deploy_environment }}_{{ deploy_slot }}"
     command:
       - celery
       - -A
@@ -153,7 +153,7 @@ services:
       - --concurrency=1
       - --queues=live
       - "--hostname=live@%h"
-    environment: *books-environment
+    environment: *studio-environment
     volumes:
       - "{{ app_cfg.media_root }}:/app/media"
       - "{{ app_cfg.model_cache_root }}:/app/models"
@@ -161,35 +161,35 @@ services:
       - broker-net
       - db-net
     restart: unless-stopped
-    mem_limit: {{ books.shared.memory_limits.live | to_json }}
+    mem_limit: {{ studio.shared.memory_limits.live | to_json }}
 
-  # The sync loop: every 15 minutes a pass over SYNC_PEERS (book processor
+  # The sync loop: every 15 minutes a pass over SYNC_PEERS (studio
   # catalog/sync.py). Bundles are data; no model is called. A slot that is not live yet
   # runs it too during a rollout; a pass already running for a peer is not started twice.
   sync:
     image: "{{ deploy_image_reference }}"
-    container_name: "almonium_books_sync_{{ deploy_environment }}_{{ deploy_slot }}"
+    container_name: "almonium_studio_sync_{{ deploy_environment }}_{{ deploy_slot }}"
     command:
       - python
       - manage.py
       - sync_peers
       - --every
       - "900"
-    environment: *books-environment
+    environment: *studio-environment
     volumes:
       - "{{ app_cfg.media_root }}:/app/media"
     networks:
       - broker-net
       - db-net
     restart: unless-stopped
-    mem_limit: {{ books.shared.memory_limits.sync | to_json }}
+    mem_limit: {{ studio.shared.memory_limits.sync | to_json }}
 
 {% if app_cfg.plans is defined %}
   # The jobs that call a plan's CLI (the processor's PLAN_QUEUE, "plans"): one at a time.
   # It runs as the host account that owns the sign-ins, which the CLIs refresh in place.
   plans:
     image: "{{ deploy_image_reference }}"
-    container_name: "almonium_books_plans_{{ deploy_environment }}_{{ deploy_slot }}"
+    container_name: "almonium_studio_plans_{{ deploy_environment }}_{{ deploy_slot }}"
     user: {{ app_cfg.plans.user | to_json }}
     command:
       - celery
@@ -205,14 +205,14 @@ services:
     # the deploy lets it: the playbook stops the previous slot's container in the background
     # with this allowance. Six hours is what RabbitMQ allows one delivery (consumer_timeout).
     stop_grace_period: 6h
-    environment: &books-plans-environment
-      <<: *books-environment
+    environment: &studio-plans-environment
+      <<: *studio-environment
       HOME: {{ (app_cfg.plans.home ~ '/home') | to_json }}
       CODEX_HOME: {{ (app_cfg.plans.home ~ '/codex-home') | to_json }}
       CLAUDE_CONFIG_DIR: {{ (app_cfg.plans.home ~ '/claude-home') | to_json }}
       # the programs are mounted read-only; the owner updates them on the host
       DISABLE_AUTOUPDATER: "1"
-    volumes: &books-plans-volumes
+    volumes: &studio-plans-volumes
       - "{{ app_cfg.media_root }}:/app/media"
       - "{{ app_cfg.plans.home }}:{{ app_cfg.plans.home }}"
       - "{{ app_cfg.plans.claude_bin_dir }}:{{ app_cfg.plans.claude_bin_dir }}:ro"
@@ -221,7 +221,7 @@ services:
       - broker-net
       - db-net
     restart: unless-stopped
-    mem_limit: {{ books.shared.memory_limits.plans | to_json }}
+    mem_limit: {{ studio.shared.memory_limits.plans | to_json }}
 
   # Single questions from outside the processor (the processor's ASK_QUEUE): a dictionary
   # writer's word, seconds each. They have this container so that they do not wait behind a
@@ -229,7 +229,7 @@ services:
   # waiting on the provider, so the limit is memory (some 0.8 GB a running CLI), not cores.
   asks:
     image: "{{ deploy_image_reference }}"
-    container_name: "almonium_books_asks_{{ deploy_environment }}_{{ deploy_slot }}"
+    container_name: "almonium_studio_asks_{{ deploy_environment }}_{{ deploy_slot }}"
     user: {{ app_cfg.plans.user | to_json }}
     command:
       - celery
@@ -243,39 +243,39 @@ services:
       - "--hostname=asks-oci@%h"
     # told to stop, it finishes the questions in hand; one is a minute or two at most
     stop_grace_period: 5m
-    environment: *books-plans-environment
-    volumes: *books-plans-volumes
+    environment: *studio-plans-environment
+    volumes: *studio-plans-volumes
     networks:
       - broker-net
       - db-net
     restart: unless-stopped
-    mem_limit: {{ books.shared.memory_limits.asks | to_json }}
+    mem_limit: {{ studio.shared.memory_limits.asks | to_json }}
 
   # Every 15 minutes: record each plan's meter, then one factory pass (report the books
   # under way, start the next opened book if the plans have room). The laptop does the same
   # with two systemd timers.
   planner:
     image: "{{ deploy_image_reference }}"
-    container_name: "almonium_books_planner_{{ deploy_environment }}_{{ deploy_slot }}"
+    container_name: "almonium_studio_planner_{{ deploy_environment }}_{{ deploy_slot }}"
     user: {{ app_cfg.plans.user | to_json }}
     command:
       - sh
       - -c
       - "while true; do python manage.py plan_meter --record; python manage.py factory_tick; sleep 900; done"
-    environment: *books-plans-environment
-    volumes: *books-plans-volumes
+    environment: *studio-plans-environment
+    volumes: *studio-plans-volumes
     networks:
       - broker-net
       - db-net
     restart: unless-stopped
-    mem_limit: {{ books.shared.memory_limits.planner | to_json }}
+    mem_limit: {{ studio.shared.memory_limits.planner | to_json }}
 {% endif %}
 
   # Offline sentence alignment only (the processor's SENTENCE_ALIGNMENT_QUEUE,
   # "alignment"): minutes per book, so it never holds the worker above.
   aligner:
     image: "{{ deploy_image_reference }}"
-    container_name: "almonium_books_aligner_{{ deploy_environment }}_{{ deploy_slot }}"
+    container_name: "almonium_studio_aligner_{{ deploy_environment }}_{{ deploy_slot }}"
     command:
       - celery
       - -A
@@ -286,7 +286,7 @@ services:
       - --queues=alignment
       - "--hostname=aligner@%h"
     environment:
-      <<: *books-environment
+      <<: *studio-environment
       # This host also serves the backend and both environments: an alignment on its
       # CPU must not take every core. Torch otherwise uses one thread per core.
       NLP_EMBEDDING_THREADS: "2"
@@ -299,7 +299,7 @@ services:
       - broker-net
       - db-net
     restart: unless-stopped
-    mem_limit: {{ books.shared.memory_limits.aligner | to_json }}
+    mem_limit: {{ studio.shared.memory_limits.aligner | to_json }}
 
 networks:
   proxy-net:

@@ -39,19 +39,12 @@ postgres_app_tenants:
     db_schema: "public"
     backup: true
 
-  - app_id: "almonium_books"
+  - app_id: "almonium_studio"
     environment: "prod"
-    db_name: "almonium_books"
-    db_user: "almonium_books_prod"
+    db_name: "almonium_studio"
+    db_user: "almonium_studio_prod"
     db_schema: "public"
     backup: true
-
-  - app_id: "almonium_books"
-    environment: "staging"
-    db_name: "almonium_books_staging"
-    db_user: "almonium_books_staging"
-    db_schema: "public"
-    backup: false
 
   # The dictionary: one database for production and staging alike, the
   # almonium-lexicon service's (ansible/vars/apps/lexicon/vars.yaml). Its tables
@@ -63,32 +56,25 @@ postgres_app_tenants:
     db_schema: "public"
     backup: true
 
-# Read-only roles into one schema of another tenant's database. The Books
-# processor resolves lexeme and sense ids in bulk against the dictionary's
+# Read-only roles into one schema of another tenant's database. The studio
+# resolves lexeme and sense ids in bulk against the dictionary's
 # `lexicon` schema at ingest; it may read that schema and nothing else. These
 # are not tenants: no database of their own, no ownership, no backup. The
 # schema is created here, owned by the tenant whose Liquibase run fills it, so
 # the grants hold before the dictionary service's first migration. The password
 # lives in the DB vault under postgres_reader_passwords["<reader_id>:<environment>"].
 #
-# There is one dictionary, in the database almonium_lexicon, so production's
-# processor reads that one. The staging entry still names the schema staging's
-# backend had before the dictionary became a service; it goes with the staging
-# processor.
+# There is one dictionary, in the database almonium_lexicon, and one studio.
+# Staging's studio is gone since 4 December 2026; its database
+# almonium_books_staging and its roles are left on the server, unmanaged,
+# until the owner drops them.
 postgres_reader_grants:
-  - reader_id: "almonium_books_lexicon"
+  - reader_id: "almonium_studio_lexicon"
     environment: "prod"
-    reader_role: "almonium_books_lexicon_prod"
+    reader_role: "almonium_studio_lexicon_prod"
     db_name: "almonium_lexicon"
     db_schema: "lexicon"
     schema_owner: "almonium_lexicon"
-
-  - reader_id: "almonium_books_lexicon"
-    environment: "staging"
-    reader_role: "almonium_books_lexicon_staging"
-    db_name: "almonium_staging"
-    db_schema: "lexicon"
-    schema_owner: "almonium_staging"
 
 # Login for Alloy's Postgres collector (monitoring stack). It holds pg_monitor,
 # which reads server statistics and database sizes but no table data, and it

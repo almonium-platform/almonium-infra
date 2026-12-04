@@ -14,8 +14,8 @@ services:
       DB_PASSWORD: {{ almonium_shared.lexicon.db.password | to_json }}
 
       # What the backends sign their questions with and the host's writers their
-      # publications: the secret the two backends and the book processor already share.
-      LEXICON_PUBLISHER_SECRET: {{ almonium_shared.books.publisher_secret | to_json }}
+      # publications: the secret the two backends and the studio already share.
+      LEXICON_PUBLISHER_SECRET: {{ almonium_shared.studio.publisher_secret | to_json }}
 
       # Pronunciation clips: the R2 bucket, one for everything (see the Almonium app vars).
       AUDIO_STORE: "s3"

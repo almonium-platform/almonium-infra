@@ -5,13 +5,11 @@ postgres_tenant_passwords:
   "almonium:staging": ""
   "fam_sub:prod": ""
   "secundor:prod": ""
-  "almonium_books:prod": ""
-  "almonium_books:staging": ""
+  "almonium_studio:prod": ""
   "almonium_lexicon:prod": ""
 
 postgres_reader_passwords:
-  "almonium_books_lexicon:prod": ""
-  "almonium_books_lexicon:staging": ""
+  "almonium_studio_lexicon:prod": ""
 
 db_backup:
   restic_password: ""

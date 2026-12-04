@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Keep the {{ bootstrap_docker_images_kept_per_repository }} newest images of each repository,
 # and every image a container uses; remove the rest, whatever their age. Every deploy pulls a
-# new image (0.6-0.8 GB for the book processor) and the registry keeps every version, so a
+# new image (0.6-0.8 GB for the studio) and the registry keeps every version, so a
 # rollback never needs more than the last few here. DRY_RUN=1 lists what it would remove.
 set -euo pipefail
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Make this host's dictionary writers match the Entries section of production's books dashboard.
+"""Make this host's dictionary writers match the Entries section of production's studio dashboard.
 
-The books processor runs in containers and cannot start anything on the host. Every two minutes a
+The studio runs in containers and cannot start anything on the host. Every two minutes a
 timer runs this: it asks the web container what the page wants of each writer
 (`manage.py lexicon_writers --desired`), starts and stops the systemd services
 `almonium-lexicon-writer@<id>` to match, and tells the page what it found (`--report`). It is
@@ -35,9 +35,9 @@ def run(*command, text_in=None):
 
 
 def web_container():
-    """Production's running books web container, whichever slot it is in."""
+    """Production's running studio web container, whichever slot it is in."""
     listed = run("docker", "ps", "--format", "{{.Names}}").stdout.split()
-    return next((name for name in sorted(listed) if name in ("almonium_books_prod_blue", "almonium_books_prod_green")), None)
+    return next((name for name in sorted(listed) if name in ("almonium_studio_prod_blue", "almonium_studio_prod_green")), None)
 
 
 def state(unit):
@@ -57,7 +57,7 @@ def last_line(writer_id):
 def main():
     web = web_container()
     if web is None:
-        print("no production books web container is running; nothing done")
+        print("no production studio web container is running; nothing done")
         return 0
     asked = run("docker", "exec", web, "python", "manage.py", "lexicon_writers", "--desired")
     try:

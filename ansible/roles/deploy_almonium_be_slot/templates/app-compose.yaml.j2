@@ -26,7 +26,7 @@ services:
       STREAM_KEY: "{{ almonium_env.stream.key }}"
       STREAM_SECRET: "{{ almonium_env.stream.secret }}"
 
-      # Chat with Almo: the same shared key the books slot already uses.
+      # Chat with Almo: the same shared key the studio slot already uses.
       OPENAI_API_KEY: {{ almonium_shared.openai_key | to_json }}
       # The ops spend page reads the organisation's bill; that takes an Admin API key, not a project key.
       OPENAI_ADMIN_KEY: {{ almonium_shared.openai_admin_key | to_json }}
@@ -46,8 +46,8 @@ services:
       ZEPTO_API_KEY: "{{ almonium_shared.zepto_api_key }}"
 
       GOOGLE_SERVICE_ACCOUNT_KEY_BASE64: "{{ almonium_env.google_service_account_key_base64 }}"
-      ALMONIUM_BOOKS_PUBLISHER_SECRET: "{{ almonium_shared.books.publisher_secret }}"
-      ALMONIUM_BOOKS_PROCESSOR_URL: "{{ app_cfg.books_processor_url }}"
+      ALMONIUM_STUDIO_PUBLISHER_SECRET: "{{ almonium_shared.studio.publisher_secret }}"
+      ALMONIUM_STUDIO_URL: "{{ app_cfg.studio_url }}"
       ALMONIUM_BOOKS_READ_ONLY: "{{ (app_cfg.books_read_only | default(false)) | string | lower }}"
 
       # The dictionary service, asked for every entry and sent to for every clip.
