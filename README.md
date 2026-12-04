@@ -163,7 +163,7 @@ processor's API.
 
 New entries go into the dictionary service (`lexicon.almonium.com`, which
 production and staging both ask) from this host by themselves:
-`almonium-lexicon-publish.timer` runs `ansible/files/lexicon/publish-entries`
+`almonium-lexicon-publish.timer` runs the studio's `lexicon/host/publish-entries`
 every five minutes, which ingests, sends the service what it has not taken
 yet, loads the index of spellings when the Wiktionary index on the host
 changed, and reports each pass to production's studio dashboard (as the target "Dictionary"). The ids of word senses
@@ -171,7 +171,7 @@ live in the clean entries, `/home/almonium/lexicon/data/out/lexicon-s4`, which
 are in the entries' repository since 3 December 2026.
 
 A broken entry is mended by the machine that wrote it. On this host
-`almonium-lexicon-repair.timer` runs `ansible/files/lexicon/repair-entries`
+`almonium-lexicon-repair.timer` runs the studio's `lexicon/host/repair-entries`
 every ten minutes: the studio's `lexicon/repair_v4.py`, at most 20 paid calls a run
 and 100 a day, asked through production's `asks` container like the writers'
 calls. The sync shares no entry that still waits for a mend.

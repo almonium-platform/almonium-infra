@@ -144,7 +144,7 @@
 
     # Writers are switched on and off on the Entries section of production's studio dashboard.
     # The processor is in containers, so a timer on the host asks it what the page wants and
-    # makes systemd match (files/lexicon/reconcile-writers says how). With no writer on the
+    # makes systemd match (the studio's lexicon/host/reconcile-writers says how). With no writer on the
     # page it does nothing.
     - name: Create the folder the writers' settings are kept in
       ansible.builtin.file:
@@ -154,7 +154,8 @@
 
     - name: Install the program that makes the writers match the page
       ansible.builtin.copy:
-        src: lexicon/reconcile-writers
+        src: "{{ lexicon_home }}/almonium-studio/lexicon/host/reconcile-writers"
+        remote_src: true
         dest: /usr/local/sbin/almonium-lexicon-reconcile-writers
         owner: root
         group: root
@@ -199,12 +200,13 @@
       become: true
 
     # New entries go into the dictionary service (lexicon.almonium.com) from here, every five
-    # minutes (files/lexicon/publish-entries says how). data/out/lexicon-s4 holds the ids of the
+    # minutes (the studio's lexicon/host/publish-entries says how). data/out/lexicon-s4 holds the ids of the
     # senses and comes with the entries' repository: a host set up without it would give a
     # rewritten sense a new id.
     - name: Install the program that publishes new entries to the backends
       ansible.builtin.copy:
-        src: lexicon/publish-entries
+        src: "{{ lexicon_home }}/almonium-studio/lexicon/host/publish-entries"
+        remote_src: true
         dest: /usr/local/sbin/almonium-lexicon-publish-entries
         owner: root
         group: root
@@ -220,11 +222,12 @@
       become: true
 
     # A broken entry is mended by the machine that wrote it, and the sync shares none that still
-    # waits (files/lexicon/repair-entries says how). The paid calls go through production's
+    # waits (the studio's lexicon/host/repair-entries says how). The paid calls go through production's
     # capped asks container, like the writers'.
     - name: Install the program that mends the broken entries written here
       ansible.builtin.copy:
-        src: lexicon/repair-entries
+        src: "{{ lexicon_home }}/almonium-studio/lexicon/host/repair-entries"
+        remote_src: true
         dest: /usr/local/sbin/almonium-lexicon-repair-entries
         owner: root
         group: root
