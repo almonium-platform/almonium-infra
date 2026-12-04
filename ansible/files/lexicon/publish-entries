@@ -9,8 +9,8 @@ in data/out/lexicon-s4), and publish_entries.py sends them. A timer runs this ev
 - nothing is done unless the entries changed since the last pass, or a pass was asked for on
   production's studio dashboard;
 - they go to one place, the dictionary service (lexicon.almonium.com), which production and
-  staging both ask; no backend holds a dictionary any more. The page still calls that target
-  "prod", the name it had when production's backend held it;
+  staging both ask; no backend holds a dictionary any more. The page calls that target
+  "dictionary" ("prod" until 4 December 2026, from when production's backend held it);
 - the index of spellings (publish_spellings.py, five million rows, some minutes) is sent when
   the Wiktionary index on this host changed, not on every pass;
 - only entries a backend has not taken yet, or that changed, are sent (--changed-only); a pass
@@ -32,7 +32,7 @@ CHECKOUT = HOME / "almonium-be"
 PYTHON = str(HOME / "venv" / "bin" / "python")
 DATA_GIT = HOME / "almonium-lexicon-data" / ".git"
 STATE = HOME / "data" / "publish-state.json"
-BACKENDS = {"prod": "https://lexicon.almonium.com/v1"}
+BACKENDS = {"dictionary": "https://lexicon.almonium.com/v1"}
 INDEX = HOME / "data" / "wiktionary"
 SPELLINGS = HOME / "data" / "spellings-state.json"
 
@@ -79,12 +79,12 @@ def refused_before(target):
 
 def publish(target, languages, changed_only):
     """One publish to a backend: (accepted, rejected, whole batches failed, skipped, last line)."""
-    web = web_container(target)
+    web = web_container("prod")  # the studio whose secret signs for the dictionary service
     if web is None:
-        return 0, 0, 1, 0, f"no running studio container of {target} to read its publisher secret from"
+        return 0, 0, 1, 0, "no running studio container to read the publisher secret from"
     secret = run("docker", "exec", web, "printenv", "ALMONIUM_STUDIO_PUBLISHER_SECRET").stdout.strip()
     if not secret:
-        return 0, 0, 1, 0, f"{target}'s studio container has no publisher secret"
+        return 0, 0, 1, 0, "the studio's container has no publisher secret"
     command = ["nice", "-n", "15", PYTHON, "scripts/lexicon_research/publish_entries.py", "--backend", BACKENDS[target], "--workers", "2"]
     command += ["--langs", languages] if languages else []
     command += ["--changed-only"] if changed_only else []
@@ -107,7 +107,7 @@ def spellings():
     if not secret:
         print("spellings: no publisher secret to read from production's studio container")
         return False
-    done = run("nice", "-n", "15", PYTHON, "scripts/lexicon_research/publish_spellings.py", "--backend", BACKENDS["prod"],
+    done = run("nice", "-n", "15", PYTHON, "scripts/lexicon_research/publish_spellings.py", "--backend", BACKENDS["dictionary"],
                cwd=CHECKOUT, env={"PATH": "/usr/bin:/bin", "ALMONIUM_STUDIO_PUBLISHER_SECRET": secret})
     said = (done.stdout or "").strip().splitlines()
     for line in said[-6:]:
@@ -143,7 +143,7 @@ def main():
     if ingest.returncode != 0:
         why = f"ingest_v4.py failed: {(ingest.stderr or ingest.stdout).strip()[-600:]}"
         print(why)
-        for one in asked or [{"target": "prod"}]:
+        for one in asked or [{"target": "dictionary"}]:
             tell(page, {**one, "status": "failed", "error": why, "last_line": why[:300]})
         return 1
 
