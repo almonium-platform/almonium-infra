@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# What Grafana alerts on about the AI plans and the words readers wait for. Every minute:
+# - for each plan account the studio reads a meter of (Codex, Claude Code, Antigravity): when it
+#   was last read, the share of its week used, whether it is paused. A meter that cannot be read
+#   (signed out, the program gone, the planner container down) leaves no reading, so its age grows;
+# - how long the oldest word a reader asked the dictionary for has waited for its writer.
+# Alloy reads the file (textfile collector), as it does db_backup.prom.
+set -euo pipefail
+
+metrics_file=/var/lib/node-exporter-textfile/almonium_ai.prom
+tmp="$(mktemp "${metrics_file}.XXXXXX")"
+trap 'rm -f "$tmp"' EXIT
+
+query() {
+  docker exec postgres psql -U postgres -d "$1" -AtF ' ' -v ON_ERROR_STOP=1 -c "$2"
+}
+
+plans="$(query {{ studio.deployments.prod.db.name }} "
+  select r.provider, r.account,
+         extract(epoch from max(r.created_at))::bigint,
+         (array_agg(r.week_percent order by r.created_at desc))[1],
+         (exists (select 1 from catalog_planaccountpause p
+                  where p.provider = r.provider and p.account = r.account))::int
+  from catalog_planmeterreading r
+  where r.provider in ('codex', 'claude-code', 'antigravity')
+    and not exists (select 1 from catalog_planaccount a
+                    where a.provider = r.provider and a.account = r.account and a.archived)
+  group by 1, 2")"
+
+waiting="$(query {{ lexicon.db.name }} "
+  select count(*), coalesce(extract(epoch from now() - min(first_asked_at))::bigint, 0)
+  from lexicon.wanted_word where state in ('queued', 'writing')")"
+
+{
+  echo '# HELP almonium_ai_plan_meter_read_timestamp_seconds When the studio last read this plan account'"'"'s meter.'
+  echo '# TYPE almonium_ai_plan_meter_read_timestamp_seconds gauge'
+  echo '# HELP almonium_ai_plan_week_used_percent Share of the plan account'"'"'s week used at its last reading.'
+  echo '# TYPE almonium_ai_plan_week_used_percent gauge'
+  echo '# HELP almonium_ai_plan_paused 1 when the plan account is paused in the studio.'
+  echo '# TYPE almonium_ai_plan_paused gauge'
+  while read -r provider account read_at week paused; do
+    [ -n "$provider" ] || continue
+    labels="{provider=\"$provider\",account=\"$account\"}"
+    echo "almonium_ai_plan_meter_read_timestamp_seconds$labels $read_at"
+    echo "almonium_ai_plan_week_used_percent$labels ${week:-0}"
+    echo "almonium_ai_plan_paused$labels $paused"
+  done <<<"$plans"
+  read -r count oldest <<<"$waiting"
+  echo '# HELP almonium_wanted_words_waiting Words readers asked the dictionary for that are not written yet.'
+  echo '# TYPE almonium_wanted_words_waiting gauge'
+  echo "almonium_wanted_words_waiting $count"
+  echo '# HELP almonium_wanted_word_oldest_waiting_seconds How long the oldest of them has waited.'
+  echo '# TYPE almonium_wanted_word_oldest_waiting_seconds gauge'
+  echo "almonium_wanted_word_oldest_waiting_seconds $oldest"
+  echo '# HELP almonium_ai_metrics_written_timestamp_seconds When this file was last written.'
+  echo '# TYPE almonium_ai_metrics_written_timestamp_seconds gauge'
+  echo "almonium_ai_metrics_written_timestamp_seconds $(date +%s)"
+} >"$tmp"
+chmod 0644 "$tmp"
+mv "$tmp" "$metrics_file"
+trap - EXIT

@@ -12,6 +12,11 @@
     name: lexicon
     file: "{{ playbook_dir }}/vars/apps/lexicon/vars.yaml"
 
+- name: Load studio vars
+  ansible.builtin.include_vars:
+    name: studio
+    file: "{{ playbook_dir }}/vars/apps/studio/vars.yaml"
+
 - name: Load DB stack vars
   ansible.builtin.include_vars:
     name: db
@@ -76,3 +81,38 @@
   retries: 20
   delay: 3
   until: alloy_ready.status == 200
+
+# The AI plans and the words readers wait for: a host job reads them from the studio's and the
+# dictionary's databases every minute and writes a file for Alloy's textfile collector
+# (grafana/alerting, the "AI plan ..." and "A reader's word ..." rules).
+- name: Ensure the directory Alloy reads host metrics from exists
+  ansible.builtin.file:
+    path: /var/lib/node-exporter-textfile
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the AI plans metrics script
+  ansible.builtin.template:
+    src: ai-plans-metrics.sh.j2
+    dest: /usr/local/sbin/almonium-ai-plans-metrics
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install the AI plans metrics units
+  ansible.builtin.template:
+    src: "ai-plans-metrics.{{ item }}.j2"
+    dest: "/etc/systemd/system/almonium-ai-plans-metrics.{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: ["service", "timer"]
+
+- name: Enable the AI plans metrics timer
+  ansible.builtin.systemd:
+    name: almonium-ai-plans-metrics.timer
+    enabled: true
+    state: started
+    daemon_reload: true

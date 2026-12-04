@@ -308,6 +308,16 @@ ships everything to the Grafana Cloud stack at <https://almonium.grafana.net>:
   other tenants report resource metrics only; to ship one's logs, add its
   `app` to the `discovery.relabel "logs"` filter in the Alloy config.
 
+The AI plans are watched too (since 5 December 2026). The host job
+`almonium-ai-plans-metrics` (role `deploy_monitoring`, every minute) reads the
+studio's last meter reading of each plan account and the dictionary's list of
+words readers wait for, and writes `/var/lib/node-exporter-textfile/almonium_ai.prom`.
+Four warnings come of it: a plan whose meter has not been read for 45 minutes
+(signed out, or the planner down), a plan at 95% of its week that is not paused,
+a reader's word waiting over 5 minutes, and the job itself gone quiet. A meter
+reading is not a model call: it shows the sign-in works and how much is left,
+not that the provider answers.
+
 Grafana itself is configured from `grafana/` in this repository, applied with
 `GRAFANA_TOKEN=<Editor service-account token> grafana/apply.sh` (every call is
 an upsert, and resources stay editable in the UI; export UI edits back here):
@@ -317,7 +327,7 @@ an upsert, and resources stay editable in the UI; export UI edits back here):
   PostgreSQL (connections, sizes, transactions, oldest open transaction, cache
   hits, deadlocks), host, per-container memory/CPU/restarts, RabbitMQ queues
   and dead letters, and outside-in uptime with TLS expiry;
-- `alerting/`: 26 rules in folder Almonium (critical: prod backend down,
+- `alerting/`: 30 rules in folder Almonium (critical: prod backend down,
   dictionary service down, public endpoint failing, telemetry silent, 5xx rate, disk, memory under 8%,
   PostgreSQL down; warning: memory under 20%, memory pressure, backup overdue,
   error logs, OOM kills, crash loops, heap per application and slot, DB pool

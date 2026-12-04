@@ -1117,6 +1117,254 @@
           }
         }
       ]
+    },
+    {
+      "uid": "alm-ai-plan-unread",
+      "title": "AI plan cannot be read",
+      "condition": "C",
+      "for": "5m",
+      "noDataState": "OK",
+      "execErrState": "KeepLast",
+      "labels": {
+        "severity": "warning",
+        "project": "almonium"
+      },
+      "annotations": {
+        "summary": "The studio has not read {{ $labels.provider }} ({{ $labels.account }}) for over 45 minutes: it is signed out, its program is gone, or the planner container is down.",
+        "description": "The planner container reads every plan's meter each 15 minutes (`manage.py plan_meter --record`); a meter that cannot be read leaves no reading. On the host: `docker logs --tail 50 almonium_studio_planner_prod_<slot>`, and run the plan's own usage command in that container. Calls to this plan are most likely failing.",
+        "runbook_url": "https://studio.almonium.com"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "(time() - max by (provider, account) (almonium_ai_plan_meter_read_timestamp_seconds)) / 60",
+            "instant": true,
+            "range": false
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last"
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    45
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "alm-ai-plan-used-up",
+      "title": "AI plan used up",
+      "condition": "C",
+      "for": "0s",
+      "noDataState": "OK",
+      "execErrState": "KeepLast",
+      "labels": {
+        "severity": "warning",
+        "project": "almonium"
+      },
+      "annotations": {
+        "summary": "{{ $labels.provider }} ({{ $labels.account }}) has used {{ $values.B }}% of its week.",
+        "description": "Writers on this plan wait until its week resets, and nothing else writes in their place: there is no fallback to another provider. The studio's dashboard shows when it resets. A plan paused by hand does not alert.",
+        "runbook_url": "https://studio.almonium.com"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "max by (provider, account) (almonium_ai_plan_week_used_percent) and on (provider, account) (max by (provider, account) (almonium_ai_plan_paused) == 0)",
+            "instant": true,
+            "range": false
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last"
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    94
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "alm-wanted-word-waiting",
+      "title": "A reader's word is waiting for its writer",
+      "condition": "C",
+      "for": "0s",
+      "noDataState": "OK",
+      "execErrState": "KeepLast",
+      "labels": {
+        "severity": "warning",
+        "project": "almonium"
+      },
+      "annotations": {
+        "summary": "A word a reader looked up has waited {{ $values.B }} minutes for an entry; it should take under a minute.",
+        "description": "The writer is `almonium-lexicon-wanted.service` on the host, calling the studio's `asks_live` container on the Claude plan. Check `systemctl status almonium-lexicon-wanted.service`, that container's logs, and the Claude plan on the studio's dashboard. The list is `lexicon.wanted_word` in the dictionary's database (states queued, writing).",
+        "runbook_url": "https://studio.almonium.com"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "max(almonium_wanted_word_oldest_waiting_seconds) / 60",
+            "instant": true,
+            "range": false
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last"
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    5
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "alm-ai-metrics-stale",
+      "title": "AI plan metrics stopped",
+      "condition": "C",
+      "for": "0s",
+      "noDataState": "Alerting",
+      "execErrState": "KeepLast",
+      "labels": {
+        "severity": "warning",
+        "project": "almonium"
+      },
+      "annotations": {
+        "summary": "The host job that reports the AI plans and waiting words has not written for over 10 minutes, so the three alerts above see nothing.",
+        "description": "`systemctl status almonium-ai-plans-metrics.service` and `journalctl -u almonium-ai-plans-metrics.service` on the host. The file is /var/lib/node-exporter-textfile/almonium_ai.prom. No data also alerts.",
+        "runbook_url": "https://studio.almonium.com"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "(time() - max(almonium_ai_metrics_written_timestamp_seconds)) / 60",
+            "instant": true,
+            "range": false
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last"
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    10
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

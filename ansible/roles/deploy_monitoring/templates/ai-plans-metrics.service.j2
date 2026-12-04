@@ -1,0 +1,8 @@
+[Unit]
+Description=Write the AI plans' and wanted words' metrics for Alloy
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/almonium-ai-plans-metrics
+Nice=15
