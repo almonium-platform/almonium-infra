@@ -23,6 +23,14 @@ iOS and Android client. It uses the shared Almonium API with Firebase bearer
 authentication and is distributed through Expo/EAS and native app stores; it is
 not currently a server-hosted service in this repository.
 
+"Almonium Books" is the studio: the service that makes the books and their
+levels, answers the dictionary writers' AI calls and holds the dashboard that
+runs them. Since 4 December 2026 it is `studio.almonium.com` and its repository
+is `almonium-studio` (before: `books.almonium.com`, which still answers, and
+`almonium-book-processor`). What was named before that day keeps `books` in its
+name here: the roles, the containers, the databases, the vault keys and the
+image (`ghcr.io/almonium-platform/almonium-book-processor`).
+
 Shared services are deliberately shared by projects, with separate PostgreSQL
 databases/users and RabbitMQ vhosts/users per application environment.
 
@@ -120,7 +128,7 @@ environment may push or pull (staging and production each name the other). A
 laptop that promotes carries the targets' secrets in its local `.env`.
 
 The published library is kept in step between the laptop, staging and
-production by the processor's sync (book processor `docs/SYNC.md`): each
+production by the processor's sync (`almonium-studio` `docs/SYNC.md`): each
 deployed slot runs a `sync` service that every 15 minutes pulls from the
 environments in its `sync_peers`, and a removal reaches the other copies a day
 after it was made. The laptop pushes to both, since neither can reach it.
@@ -346,7 +354,7 @@ ssh oci 'sudo journalctl -u db-backup.service -n 50 --no-pager'
 
 The same bucket holds a second restic repository, `almonium-books-laptop`, with
 the same key and password: the owner's laptop backs its books database and
-source files up there once a day (book processor `laptop-backup`,
+source files up there once a day (`almonium-studio` `laptop-backup`,
 `./plan-service install-backup`). The laptop is where every book is made, so its
 database is the only full record of unpublished editions, production history
 and the AI ledger. It holds no reader accounts, so the 90-day promise above

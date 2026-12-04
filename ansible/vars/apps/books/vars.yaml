@@ -19,7 +19,10 @@ shared:
 
 deployments:
   prod:
-    hostname: "books.almonium.com"
+    hostname: "studio.almonium.com"
+    # The name it had until 4 December 2026, when it made only books. It still answers, for the
+    # callers that have not been moved: a backend not yet redeployed, the laptop's sync.
+    former_hostnames: ["books.almonium.com"]
     almonium_api_url: "https://api.almonium.com/v1"
     # Staging is a target so production can sync with it: each pulls what the other
     # changed (book processor docs/SYNC.md). Promotion by hand still goes staging → prod.

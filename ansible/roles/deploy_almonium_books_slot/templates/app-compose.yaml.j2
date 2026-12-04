@@ -1,8 +1,9 @@
 x-books-environment: &books-environment
   DEBUG: "false"
   SECRET_KEY: {{ almonium_env.books.django.secret_key | to_json }}
-  ALLOWED_HOSTS: {{ app_cfg.hostname | to_json }}
-  CSRF_TRUSTED_ORIGINS: {{ ('https://' ~ app_cfg.hostname) | to_json }}
+{% set hostnames = [app_cfg.hostname] + (app_cfg.former_hostnames | default([])) %}
+  ALLOWED_HOSTS: {{ hostnames | join(',') | to_json }}
+  CSRF_TRUSTED_ORIGINS: {{ hostnames | map('regex_replace', '^', 'https://') | join(',') | to_json }}
   SECURE_SSL_REDIRECT: "true"
   DATABASE_URL: {{ ('postgresql://' ~ app_cfg.db.username ~ ':' ~ (almonium_env.books.db.password | urlencode) ~ '@' ~ platform.db.host ~ ':' ~ platform.db.port ~ '/' ~ app_cfg.db.name) | to_json }}
   # The dictionary's lexicon schema, through a role that may only read it.

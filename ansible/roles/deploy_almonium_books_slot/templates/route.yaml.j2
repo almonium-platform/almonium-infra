@@ -1,7 +1,7 @@
 http:
   routers:
     almonium-books-{{ deploy_environment }}:
-      rule: "Host(`{{ app_cfg.hostname }}`)"
+      rule: "{% for name in [app_cfg.hostname] + (app_cfg.former_hostnames | default([])) %}Host(`{{ name }}`){% if not loop.last %} || {% endif %}{% endfor %}"
       priority: 1000
       entryPoints:
         - websecure

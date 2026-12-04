@@ -25,7 +25,7 @@ deployments:
     deploy_environment: "prod"
     spring_profile: "prod"
     paddle_environment: "LIVE"
-    books_processor_url: "https://books.almonium.com/api/v1"
+    books_processor_url: "https://studio.almonium.com/api/v1"
 
     db:
       name: "almonium"
