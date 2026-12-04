@@ -16,7 +16,7 @@ RestartSec=30
 TimeoutStopSec=20
 # this host serves production: one word at a time, its writer waits on the gateway
 Nice=10
-MemoryMax=1500M
+MemoryMax=2500M
 
 [Install]
 WantedBy=multi-user.target
