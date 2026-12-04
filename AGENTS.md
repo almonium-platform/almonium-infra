@@ -45,5 +45,12 @@ the files changed for that task and create a focused commit. Do not include
 unrelated working-tree changes or amend an existing commit unless explicitly
 asked. Report the commit hash in the handoff.
 
+Push when done. After a verified commit, push it to `main` without asking
+first: the owner wants finished work deployed, and a commit left local slows
+everyone down. A push also carries any other unpushed commits on `main`; that
+is expected. If the remote moved, rebase onto it and push. Stop to ask only
+when you know the push would ship something broken or half-done. Never
+force-push a shared branch.
+
 Leave changes uncommitted only when the user explicitly asks for that, or when
 the work is blocked or awaiting a material user decision.
