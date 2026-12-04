@@ -1,0 +1,22 @@
+[Unit]
+Description=Almonium dictionary: write the entries readers are waiting for
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+User=almonium
+# starts the studio's lexicon/answer_wanted.py on the gateway production's studio container names
+ExecStart=/usr/local/sbin/almonium-lexicon-answer-wanted
+StandardOutput=append:/home/almonium/lexicon/data/out/logs/wanted.log
+StandardError=inherit
+# it looks at the dictionary's list every few seconds for as long as the host is up
+Restart=always
+RestartSec=30
+# a stop cuts the word in flight; its answer is found again at the gateway, unpaid, on the next try
+TimeoutStopSec=20
+# this host serves production: one word at a time, its writer waits on the gateway
+Nice=10
+MemoryMax=1500M
+
+[Install]
+WantedBy=multi-user.target

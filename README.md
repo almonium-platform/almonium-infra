@@ -176,6 +176,14 @@ every ten minutes: the studio's `lexicon/repair_v4.py`, at most 20 paid calls a 
 and 100 a day, asked through production's `asks` container like the writers'
 calls. The sync shares no entry that still waits for a mend.
 
+`almonium-lexicon-wanted.service` runs all the time (the studio's
+`lexicon/host/answer-wanted`, which starts `lexicon/answer_wanted.py`): it asks the
+dictionary service every few seconds for a word a reader looked up and found no
+entry for, has the dictionary's writer write it through the same `asks` container,
+and publishes that one entry at once. The service hands out at most
+`WANTED_DAILY_ALLOWANCE` words a day (300 unless set on its container). Its log
+is `/home/almonium/lexicon/data/out/logs/wanted.log`.
+
 Production's Entries page reads its totals from this host too:
 `almonium-lexicon-status.timer` runs the studio's `lexicon/lexicon_status.py` every
 quarter of an hour (no model is called), which writes

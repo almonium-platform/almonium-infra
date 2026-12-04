@@ -181,6 +181,7 @@
         - almonium-lexicon-repair.timer
         - almonium-lexicon-status.service
         - almonium-lexicon-status.timer
+        - almonium-lexicon-wanted.service
       become: true
 
     - name: Start the writers' timer
@@ -239,6 +240,29 @@
         name: almonium-lexicon-repair.timer
         enabled: true
         state: started
+        daemon_reload: true
+      become: true
+
+    # A reader's word that has no entry is written when it is asked for, not when the lists reach
+    # it: the dictionary service keeps the list, and the studio's lexicon/answer_wanted.py takes a
+    # word at a time, writes it through production's capped asks container and publishes it at
+    # once (the studio's lexicon/host/answer-wanted starts it). Restarted here so that a new
+    # version of the program is the one running.
+    - name: Install the program that writes the entries readers are waiting for
+      ansible.builtin.copy:
+        src: "{{ lexicon_home }}/almonium-studio/lexicon/host/answer-wanted"
+        remote_src: true
+        dest: /usr/local/sbin/almonium-lexicon-answer-wanted
+        owner: root
+        group: root
+        mode: "0755"
+      become: true
+
+    - name: Start the writer of wanted entries
+      ansible.builtin.systemd:
+        name: almonium-lexicon-wanted.service
+        enabled: true
+        state: restarted
         daemon_reload: true
       become: true
 
