@@ -65,6 +65,9 @@ x-studio-environment: &studio-environment
   COVER_JUDGE: ""
   # single questions go to the `asks` container below, not behind a book on `plans`
   ASK_QUEUE: "asks"
+  # a question somebody waits on at a screen (a reader's word without an entry) goes to the
+  # `asks_live` container below, never behind the list writers on `asks`
+  LIVE_ASK_QUEUE: "asks-live"
   # this host fills the dictionary service (lexicon.almonium.com) by itself; "dictionary" is the
   # page's name for that one target, and a press here sends everything again
   LEXICON_PUBLISH_TARGETS: "dictionary"
@@ -251,6 +254,35 @@ services:
       - db-net
     restart: unless-stopped
     mem_limit: {{ studio.shared.memory_limits.asks | to_json }}
+
+  # The questions somebody is waiting on at a screen (the processor's LIVE_ASK_QUEUE): the
+  # entry of a word a reader just looked up, which lexicon/answer_wanted.py marks "live".
+  # One process kept for them alone, so the four places of `asks` can be full of the list
+  # writers' words and a reader's word is still asked at once. One at a time: the dictionary
+  # service hands out one wanted word at a time.
+  asks_live:
+    image: "{{ deploy_image_reference }}"
+    container_name: "almonium_studio_asks_live_{{ deploy_environment }}_{{ deploy_slot }}"
+    user: {{ app_cfg.plans.user | to_json }}
+    command:
+      - celery
+      - -A
+      - almonium_studio.config
+      - worker
+      - --loglevel=INFO
+      - --concurrency=1
+      - --prefetch-multiplier=1
+      - --queues=asks-live
+      - "--hostname=asks-live-oci@%h"
+    # told to stop, it finishes the question in hand
+    stop_grace_period: 5m
+    environment: *studio-plans-environment
+    volumes: *studio-plans-volumes
+    networks:
+      - broker-net
+      - db-net
+    restart: unless-stopped
+    mem_limit: {{ studio.shared.memory_limits.asks_live | to_json }}
 
   # Every 15 minutes: record each plan's meter, then one factory pass (report the books
   # under way, start the next opened book if the plans have room). The laptop does the same

@@ -199,6 +199,13 @@
         stop_timeout: 300
       when: previous_slot != deploy_slot
 
+    - name: Remove previous live asks container
+      community.docker.docker_container:
+        name: "almonium_studio_asks_live_{{ deploy_environment }}_{{ previous_slot }}"
+        state: absent
+        stop_timeout: 300
+      when: previous_slot != deploy_slot
+
     - name: Let the previous plans worker finish its job, then remove it
       ansible.builtin.shell: |
         name="almonium_studio_plans_{{ deploy_environment }}_{{ previous_slot }}"

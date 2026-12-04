@@ -141,6 +141,12 @@ their own container, `asks`: one process when idle, up to four as questions
 queue (`--autoscale=4,1`), 4 GB at most (`memory_limits.asks`). They do not
 wait behind a book job.
 
+A question somebody is waiting on at a screen has a container of its own,
+`asks_live` (queue `asks-live`, one process, 1.5 GB at most): the entry of a
+word a reader just looked up, which the studio's `lexicon/answer_wanted.py`
+marks `live`. The four places of `asks` can be full of the list writers' words
+and a reader's word is still asked at once.
+
 Production's books stack also runs a `plans` worker and a `planner` loop
 (`deployments.prod.plans` in `ansible/vars/apps/studio/vars.yaml`): the jobs
 that call the owner's Codex and Claude plans, on the sign-ins kept on the host
