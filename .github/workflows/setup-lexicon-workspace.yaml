@@ -1,6 +1,6 @@
 name: Set Up Lexicon Workspace
 
-# The dictionary's workspace on the host: the backend's writer scripts, their Python and the
+# The dictionary's workspace on the host: the studio's writer scripts, their Python and the
 # Wiktionary index. Run by hand after the scripts or the word lists changed; a first run builds
 # the index, which takes most of an hour.
 on:

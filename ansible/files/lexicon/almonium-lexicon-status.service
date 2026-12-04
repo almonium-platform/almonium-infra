@@ -4,10 +4,10 @@ Description=Almonium dictionary: sum the written entries for the Entries page of
 [Service]
 Type=oneshot
 User=almonium
-WorkingDirectory=/home/almonium/lexicon/almonium-be
-# no model is called: the backend's lexicon_status.py reads the entries and writes
+WorkingDirectory=/home/almonium/lexicon/almonium-studio
+# no model is called: the studio's lexicon/lexicon_status.py reads the entries and writes
 # data/out/status/status.json, which production's studio container reads (LEXICON_STATUS_FILE)
-ExecStart=/home/almonium/lexicon/venv/bin/python scripts/lexicon_research/lexicon_status.py
+ExecStart=/home/almonium/lexicon/venv/bin/python lexicon/lexicon_status.py
 Nice=15
 MemoryMax=2G
 # the first run checks every entry once; later runs read only what changed

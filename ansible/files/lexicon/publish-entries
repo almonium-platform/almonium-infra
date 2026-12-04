@@ -28,7 +28,7 @@ import time
 from pathlib import Path
 
 HOME = Path("/home/almonium/lexicon")
-CHECKOUT = HOME / "almonium-be"
+CHECKOUT = HOME / "almonium-studio"
 PYTHON = str(HOME / "venv" / "bin" / "python")
 DATA_GIT = HOME / "almonium-lexicon-data" / ".git"
 STATE = HOME / "data" / "publish-state.json"
@@ -85,7 +85,7 @@ def publish(target, languages, changed_only):
     secret = run("docker", "exec", web, "printenv", "ALMONIUM_STUDIO_PUBLISHER_SECRET").stdout.strip()
     if not secret:
         return 0, 0, 1, 0, "the studio's container has no publisher secret"
-    command = ["nice", "-n", "15", PYTHON, "scripts/lexicon_research/publish_entries.py", "--backend", BACKENDS[target], "--workers", "2"]
+    command = ["nice", "-n", "15", PYTHON, "lexicon/publish_entries.py", "--backend", BACKENDS[target], "--workers", "2"]
     command += ["--langs", languages] if languages else []
     command += ["--changed-only"] if changed_only else []
     done = run(*command, cwd=CHECKOUT, env={"PATH": "/usr/bin:/bin", "ALMONIUM_STUDIO_PUBLISHER_SECRET": secret})
@@ -107,7 +107,7 @@ def spellings():
     if not secret:
         print("spellings: no publisher secret to read from production's studio container")
         return False
-    done = run("nice", "-n", "15", PYTHON, "scripts/lexicon_research/publish_spellings.py", "--backend", BACKENDS["dictionary"],
+    done = run("nice", "-n", "15", PYTHON, "lexicon/publish_spellings.py", "--backend", BACKENDS["dictionary"],
                cwd=CHECKOUT, env={"PATH": "/usr/bin:/bin", "ALMONIUM_STUDIO_PUBLISHER_SECRET": secret})
     said = (done.stdout or "").strip().splitlines()
     for line in said[-6:]:
@@ -139,7 +139,7 @@ def main():
     # it does not know to watch
     today = time.strftime("%Y-%m-%d")
     whole = state.get("whole") != today
-    ingest = run("nice", "-n", "19", PYTHON, "scripts/lexicon_research/ingest_v4.py", *(["--all"] if whole else []), cwd=CHECKOUT)
+    ingest = run("nice", "-n", "19", PYTHON, "lexicon/ingest_v4.py", *(["--all"] if whole else []), cwd=CHECKOUT)
     if ingest.returncode != 0:
         why = f"ingest_v4.py failed: {(ingest.stderr or ingest.stdout).strip()[-600:]}"
         print(why)

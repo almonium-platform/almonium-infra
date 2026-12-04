@@ -2,7 +2,7 @@
 """Mend the broken dictionary entries this host wrote, by itself.
 
 A written entry the dictionary's schema does not allow is mended by the machine that wrote it
-(the backend's scripts/lexicon_research/repair_v4.py, docs/LEXICON.md "Broken entries"): a free
+(the studio's lexicon/repair_v4.py, docs/LEXICON.md "Broken entries"): a free
 rule first, then a small call for the broken places, then one rewrite, then it is given up on
 record. The sync shares no entry that still waits, so nothing half made leaves this host.
 
@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 HOME = Path("/home/almonium/lexicon")
-CHECKOUT = HOME / "almonium-be"
+CHECKOUT = HOME / "almonium-studio"
 PYTHON = str(HOME / "venv" / "bin" / "python")
 CALLS = "20"  # paid calls a run at most; repair_v4.py holds a day to 100
 
@@ -40,7 +40,7 @@ def main():
     if not paid:
         # the free part still runs: a rule mends what a rule can
         print("no gateway to ask (production's studio container, its address or its secret): rules only this run")
-    command = ["nice", "-n", "15", PYTHON, "scripts/lexicon_research/repair_v4.py"] + (["--mend", CALLS] if paid else [])
+    command = ["nice", "-n", "15", PYTHON, "lexicon/repair_v4.py"] + (["--mend", CALLS] if paid else [])
     done = run(*command, cwd=CHECKOUT, env=env)
     print((done.stdout or "").strip()[-2000:])
     if done.returncode != 0:

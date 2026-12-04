@@ -6,8 +6,8 @@ After=network-online.target
 [Service]
 Type=oneshot
 User=almonium
-WorkingDirectory=/home/almonium/lexicon/almonium-be
+WorkingDirectory=/home/almonium/lexicon/almonium-studio
 # takes in what other machines wrote, then commits and pushes what was written here
-ExecStart=/home/almonium/lexicon/venv/bin/python scripts/lexicon_research/lexicon_data_sync.py
+ExecStart=/home/almonium/lexicon/venv/bin/python lexicon/lexicon_data_sync.py
 Nice=10
 MemoryMax=1500M

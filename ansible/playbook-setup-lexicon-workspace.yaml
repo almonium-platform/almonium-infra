@@ -1,13 +1,13 @@
 # The dictionary's workspace on the host: what an entry writer needs beside a model.
 #
-# The writers are scripts of the backend repository (scripts/lexicon_research). They read the
+# The writers are scripts of the studio repository (lexicon/; the backend's scripts/lexicon_research until 4 December 2026). They read the
 # word lists kept in that repository and two folders that are in no repository: the Wiktionary
 # index, which keeps an inflected form from being bought as a headword, and `out`, every entry
 # written so far, which keeps a word from being bought twice. The written entries have their
-# own private repository, almonium-lexicon-data, whose work tree `out` is (the backend's
+# own private repository, almonium-lexicon-data, whose work tree `out` is (the studio's
 # lexicon_data_sync.py); this playbook fetches it once and a timer syncs it every five minutes.
 #
-#   /home/almonium/lexicon/almonium-be       the backend repository at `lexicon_scripts_ref`
+#   /home/almonium/lexicon/almonium-studio       the studio repository at `lexicon_scripts_ref`
 #   /home/almonium/lexicon/venv              Python for the scripts
 #   /home/almonium/lexicon/data/wiktionary   the index, built here from kaikki.org when missing
 #   /home/almonium/lexicon/data/out          the written entries (work tree of the data repository)
@@ -35,19 +35,24 @@
         - "{{ lexicon_home }}/data/wiktionary"
         - "{{ lexicon_home }}/data/out"
 
-    - name: Check out the backend repository for its dictionary scripts
+    - name: Check out the studio repository for its dictionary scripts
       ansible.builtin.git:
-        repo: https://github.com/almonium-platform/almonium-be.git
-        dest: "{{ lexicon_home }}/almonium-be"
+        repo: https://github.com/almonium-platform/almonium-studio.git
+        dest: "{{ lexicon_home }}/almonium-studio"
         version: "{{ lexicon_scripts_ref }}"
         depth: 1
         force: true
+
+    - name: Remove the backend checkout the scripts ran from until 4 December 2026
+      ansible.builtin.file:
+        path: "{{ lexicon_home }}/almonium-be"
+        state: absent
 
     # the scripts look for both folders beside themselves; neither is in the repository
     - name: Point the scripts at the data folders
       ansible.builtin.file:
         src: "{{ lexicon_home }}/data/{{ item }}"
-        dest: "{{ lexicon_home }}/almonium-be/scripts/lexicon_research/{{ item }}"
+        dest: "{{ lexicon_home }}/almonium-studio/lexicon/{{ item }}"
         state: link
       loop: [wiktionary, out]
 
@@ -72,7 +77,7 @@
 
     - name: Install the scripts' Python packages
       ansible.builtin.pip:
-        requirements: "{{ lexicon_home }}/almonium-be/scripts/lexicon_research/requirements.txt"
+        requirements: "{{ lexicon_home }}/almonium-studio/lexicon/requirements.txt"
         virtualenv: "{{ lexicon_home }}/venv"
         virtualenv_command: python3 -m venv
 
@@ -83,15 +88,15 @@
       ansible.builtin.command:
         cmd: >-
           nice -n 19 {{ lexicon_home }}/venv/bin/python
-          scripts/lexicon_research/lemma_index.py --langs {{ item }}
-        chdir: "{{ lexicon_home }}/almonium-be"
+          lexicon/lemma_index.py --langs {{ item }}
+        chdir: "{{ lexicon_home }}/almonium-studio"
         creates: "{{ lexicon_home }}/data/wiktionary/{{ item }}.tsv"
       loop: "{{ lexicon_languages }}"
       async: 5400
       poll: 30
 
     # The written entries are the private repository almonium-lexicon-data: its git directory is
-    # beside the backend checkout and its work tree is data/out, the layout lexicon_data_sync.py
+    # beside the scripts' checkout and its work tree is data/out, the layout lexicon_data_sync.py
     # expects. Every machine that writes pushes there and takes in what the others pushed, so a
     # word is bought once. The host reads and writes it with its own key, ~/.ssh/lexicon_data_key,
     # registered by hand as a deploy key with write access on that one repository (README).
@@ -258,7 +263,7 @@
     - name: Read what the workspace holds
       ansible.builtin.shell: |
         cd {{ lexicon_home }}
-        git -C almonium-be log -1 --format='scripts at %h (%cs)'
+        git -C almonium-studio log -1 --format='scripts at %h (%cs)'
         du -sh data/wiktionary data/out | tr '\n' ' '
         ls data/wiktionary | tr '\n' ' '
       register: lexicon_workspace

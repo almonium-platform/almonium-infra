@@ -4,10 +4,10 @@ After=network-online.target docker.service
 
 [Service]
 User=almonium
-WorkingDirectory=/home/almonium/lexicon/almonium-be
+WorkingDirectory=/home/almonium/lexicon/almonium-studio
 # written by reconcile-writers from the page: which script, its arguments, where the gateway is
 EnvironmentFile=/home/almonium/lexicon/writers/%i.env
-ExecStart=/home/almonium/lexicon/venv/bin/python scripts/lexicon_research/${SCRIPT} $ARGS
+ExecStart=/home/almonium/lexicon/venv/bin/python lexicon/${SCRIPT} $ARGS
 StandardOutput=append:/home/almonium/lexicon/data/out/logs/writer-%i.log
 StandardError=inherit
 # a writer waits out a held gateway itself; it ends only at the end of its list or on a crash

@@ -152,8 +152,8 @@ is expected, not a leftover slot; do not remove it by hand.
 
 The dictionary's workspace on the host is `/home/almonium/lexicon`, set up by
 `ansible/playbook-setup-lexicon-workspace.yaml` (workflow "Set Up Lexicon
-Workspace", run by hand after the backend's writer scripts or word lists
-changed): the backend repository's scripts, their Python, the Wiktionary index
+Workspace", run by hand after the studio's writer scripts or word lists
+changed): the studio repository's `lexicon/` scripts, their Python, the Wiktionary index
 (built there from kaikki.org when a language has none) and `data/out`, the
 written entries. The same playbook installs the writers' systemd units and a
 two-minute timer (`ansible/files/lexicon/`): writers are switched on the
@@ -172,12 +172,12 @@ are in the entries' repository since 3 December 2026.
 
 A broken entry is mended by the machine that wrote it. On this host
 `almonium-lexicon-repair.timer` runs `ansible/files/lexicon/repair-entries`
-every ten minutes: the backend's `repair_v4.py`, at most 20 paid calls a run
+every ten minutes: the studio's `lexicon/repair_v4.py`, at most 20 paid calls a run
 and 100 a day, asked through production's `asks` container like the writers'
 calls. The sync shares no entry that still waits for a mend.
 
 Production's Entries page reads its totals from this host too:
-`almonium-lexicon-status.timer` runs the backend's `lexicon_status.py` every
+`almonium-lexicon-status.timer` runs the studio's `lexicon/lexicon_status.py` every
 quarter of an hour (no model is called), which writes
 `/home/almonium/lexicon/data/out/status/status.json`. Production's books web
 container has that folder mounted read-only and reads the file
