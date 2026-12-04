@@ -166,6 +166,13 @@ every ten minutes: the backend's `repair_v4.py`, at most 20 paid calls a run
 and 100 a day, asked through production's `asks` container like the writers'
 calls. The sync shares no entry that still waits for a mend.
 
+Production's Entries page reads its totals from this host too:
+`almonium-lexicon-status.timer` runs the backend's `lexicon_status.py` every
+quarter of an hour (no model is called), which writes
+`/home/almonium/lexicon/data/out/status/status.json`. Production's books web
+container has that folder mounted read-only and reads the file
+(`LEXICON_STATUS_FILE`).
+
 The written entries reach the host and leave it through the private
 `almonium-lexicon-data` repository, synced every five minutes
 (`almonium-lexicon-data-sync.timer`). The host uses its own key,

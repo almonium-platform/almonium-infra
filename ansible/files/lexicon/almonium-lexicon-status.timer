@@ -1,0 +1,10 @@
+[Unit]
+Description=Almonium dictionary: sum the written entries every quarter of an hour
+
+[Timer]
+OnBootSec=15min
+OnUnitInactiveSec=15min
+AccuracySec=60
+
+[Install]
+WantedBy=timers.target

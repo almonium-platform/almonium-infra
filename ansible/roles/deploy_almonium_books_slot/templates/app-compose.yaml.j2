@@ -67,6 +67,8 @@ x-books-environment: &books-environment
   LEXICON_PUBLISH_TARGETS: "prod"
   # where a dictionary writer on this host hands its requests (playbook-setup-lexicon-workspace)
   LEXICON_GATEWAY_URL: {{ ("https://" ~ app_cfg.hostname ~ "/api/v1") | to_json }}
+  # the host sums its written entries here every quarter of an hour (almonium-lexicon-status.timer)
+  LEXICON_STATUS_FILE: "/app/lexicon-status/status.json"
 {% else %}
   # no publish bar here: production's page is where the dictionary's passes show
   LEXICON_PUBLISH_TARGETS: ""
@@ -85,6 +87,10 @@ services:
     volumes:
       - "{{ app_cfg.media_root }}:/app/media"
       - "{{ app_cfg.model_cache_root }}:/app/models"
+{% if app_cfg.plans is defined %}
+      # the dictionary's status file, written on the host (playbook-setup-lexicon-workspace makes the folder)
+      - "/home/almonium/lexicon/data/out/status:/app/lexicon-status:ro"
+{% endif %}
     networks:
       - proxy-net
       - broker-net

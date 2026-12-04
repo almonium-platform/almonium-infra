@@ -173,6 +173,8 @@
         - almonium-lexicon-publish.timer
         - almonium-lexicon-repair.service
         - almonium-lexicon-repair.timer
+        - almonium-lexicon-status.service
+        - almonium-lexicon-status.timer
       become: true
 
     - name: Start the writers' timer
@@ -227,6 +229,27 @@
     - name: Start the repair timer
       ansible.builtin.systemd:
         name: almonium-lexicon-repair.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+      become: true
+
+    # Production's Entries page shows totals, faults, the broken entries and which machine wrote
+    # what from one file, summed here every quarter of an hour. The books container reads the
+    # folder (deploy_almonium_books_slot mounts it), so it is made here, owned by the writer's
+    # user: Docker would make a missing one as root.
+    - name: Make the folder the dictionary's status is written to
+      ansible.builtin.file:
+        path: /home/almonium/lexicon/data/out/status
+        state: directory
+        owner: almonium
+        group: almonium
+        mode: "0755"
+      become: true
+
+    - name: Start the status timer
+      ansible.builtin.systemd:
+        name: almonium-lexicon-status.timer
         enabled: true
         state: started
         daemon_reload: true
