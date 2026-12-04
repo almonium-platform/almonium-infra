@@ -124,7 +124,7 @@ services:
     command:
       - celery
       - -A
-      - almonium_book_processor.config
+      - almonium_studio.config
       - worker
       - --loglevel=INFO
       - --concurrency=1
@@ -147,7 +147,7 @@ services:
     command:
       - celery
       - -A
-      - almonium_book_processor.config
+      - almonium_studio.config
       - worker
       - --loglevel=INFO
       - --concurrency=1
@@ -194,7 +194,7 @@ services:
     command:
       - celery
       - -A
-      - almonium_book_processor.config
+      - almonium_studio.config
       - worker
       - --loglevel=INFO
       - --concurrency=1
@@ -234,7 +234,7 @@ services:
     command:
       - celery
       - -A
-      - almonium_book_processor.config
+      - almonium_studio.config
       - worker
       - --loglevel=INFO
       - --autoscale=4,1
@@ -279,7 +279,7 @@ services:
     command:
       - celery
       - -A
-      - almonium_book_processor.config
+      - almonium_studio.config
       - worker
       - --loglevel=INFO
       - --concurrency=1
