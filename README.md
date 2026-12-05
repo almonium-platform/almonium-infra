@@ -142,9 +142,11 @@ queue (`--autoscale=4,1`), 4 GB at most (`memory_limits.asks`). They do not
 wait behind a book job.
 
 A question somebody is waiting on at a screen has a container of its own,
-`asks_live` (queue `asks-live`, one process, 1.5 GB at most): the entry of a
-word a reader just looked up, which the studio's `lexicon/answer_wanted.py`
-marks `live`. The four places of `asks` can be full of the list writers' words
+`asks_live` (queue `asks-live`, one process when idle and up to three as
+readers' words come together, 3 GB at most): the entry of a word a reader just
+looked up, which the studio's `lexicon/answer_wanted.py` marks `live`. The
+studio's `lexicon/host/answer-wanted` sends no more than three at once; the two
+numbers change together. The four places of `asks` can be full of the list writers' words
 and a reader's word is still asked at once.
 
 Production's books stack also runs a `plans` worker and a `planner` loop

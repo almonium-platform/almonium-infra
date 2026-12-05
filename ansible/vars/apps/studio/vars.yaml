@@ -14,7 +14,7 @@ shared:
     sync: "2g"
     plans: "3g"
     asks: "4g"
-    asks_live: "1500m"
+    asks_live: "3g"
     planner: "2g"
     aligner: "2560m"
 
