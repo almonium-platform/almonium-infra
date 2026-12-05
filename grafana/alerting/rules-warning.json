@@ -1255,7 +1255,7 @@
       },
       "annotations": {
         "summary": "A word a reader looked up has waited {{ $values.B }} minutes for an entry; it should take under a minute.",
-        "description": "The writer is `almonium-lexicon-wanted.service` on the host, calling the studio's `asks_live` container on the Claude plan. Check `systemctl status almonium-lexicon-wanted.service`, that container's logs, and the Claude plan on the studio's dashboard. The list is `lexicon.wanted_word` in the dictionary's database (states queued, writing).",
+        "description": "The writer is `almonium-lexicon-wanted.service` on the host, calling the studio's `asks_live` container on the Claude plan. Check `systemctl status almonium-lexicon-wanted.service`, that container's logs, and the Claude plan on the studio's dashboard. The list is `lexicon.wanted_word` in the dictionary's database (states waiting, writing).",
         "runbook_url": "https://studio.almonium.com"
       },
       "data": [
@@ -1295,7 +1295,7 @@
                 "evaluator": {
                   "type": "gt",
                   "params": [
-                    5
+                    2
                   ]
                 }
               }

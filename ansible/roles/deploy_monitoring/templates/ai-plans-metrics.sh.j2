@@ -29,7 +29,7 @@ plans="$(query {{ studio.deployments.prod.db.name }} "
 
 waiting="$(query {{ lexicon.db.name }} "
   select count(*), coalesce(extract(epoch from now() - min(first_asked_at))::bigint, 0)
-  from lexicon.wanted_word where state in ('queued', 'writing')")"
+  from lexicon.wanted_word where state in ('waiting', 'writing')")"
 
 {
   echo '# HELP almonium_ai_plan_meter_read_timestamp_seconds When the studio last read this plan account'"'"'s meter.'
