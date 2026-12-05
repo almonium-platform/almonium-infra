@@ -51,6 +51,30 @@ before editing it.
   Actions/Ansible path unless the user explicitly requests an operational
   intervention.
 
+## Grafana alerts and dashboards
+
+The alert rules, contact point, notification policy and dashboard of the
+Grafana Cloud stack (https://almonium.grafana.net) are kept as files in
+`grafana/`. To change an alert, edit the file there and push it:
+
+```bash
+GRAFANA_TOKEN=$(cat ~/.config/grafana-mcp/token) grafana/apply.sh
+```
+
+- The token belongs to the `claude-code` service account (Editor). The same
+  value is `GRAFANA_SA_TOKEN` in `../almonium-be/.env`. Never print it.
+  `GRAFANA_TOKEN` in that `.env` is a Grafana Cloud access-policy token and
+  does not work against this API.
+- No workflow runs `apply.sh`: a pushed change reaches Grafana only when the
+  script is run. Run it, then commit and push the files.
+- Rules live in `grafana/alerting/rules-critical.json` and
+  `rules-warning.json` (folder `Almonium`); each file is one rule group and is
+  replaced as a whole. Keep `execErrState: KeepLast` on new rules.
+- An edit made in the Grafana UI is overwritten by the next run. Copy it back
+  into the file first.
+- The script calls the Grafana API over HTTPS, so an agent sandbox must allow
+  network access (Codex: `sandbox_workspace_write.network_access = true`).
+
 After completing a requested implementation and relevant verification, stage only
 the files changed for that task and create a focused commit. Do not include
 unrelated working-tree changes or amend an existing commit unless explicitly
