@@ -63,10 +63,10 @@ deployments:
       # antigravity is Google's plan (the agy program, in claude_bin_dir; its sign-in is kept in
       # <home>/home/.local/share/almonium-agy, copied there from the host account's ~/.gemini)
       ai_plans: "codex,claude-code,antigravity"
-      adaptation_generator: "codex:gpt-6-astra"
-      gloss_writer: "codex:gpt-6-astra"
-      difficulty_judges: "claude-code:claude-opus-5-5,codex:gpt-6.1-sol"
-      fidelity_auditors: "claude-code:claude-opus-5-5,codex:gpt-6.1-sol:medium"
+      adaptation_generator: "codex:gpt-6.2-astra"
+      gloss_writer: "codex:gpt-6.2-astra"
+      difficulty_judges: "claude-code:claude-opus-5-5,codex:gpt-6.2-sol"
+      fidelity_auditors: "claude-code:claude-opus-5-5,codex:gpt-6.2-sol:medium"
       factory_levels: "B2,B1"
     media_root: "/home/almonium/studio/prod/media"
     model_cache_root: "/home/almonium/studio/prod/models"
