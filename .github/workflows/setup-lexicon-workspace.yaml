@@ -5,6 +5,11 @@ name: Set Up Lexicon Workspace
 # the index, which takes most of an hour.
 on:
   workflow_dispatch:
+    inputs:
+      publisher_only:
+        description: Refresh the index publisher on an existing workspace
+        type: boolean
+        default: false
   push:
     branches: [ main ]
     paths:
@@ -34,3 +39,4 @@ jobs:
           options: |
             -i inventory/hosts.ini
             --limit almonium
+            ${{ inputs.publisher_only && '--tags publisher' || '' }}

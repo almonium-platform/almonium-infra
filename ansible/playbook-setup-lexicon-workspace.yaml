@@ -36,6 +36,7 @@
         - "{{ lexicon_home }}/data/out"
 
     - name: Check out the studio repository for its dictionary scripts
+      tags: [publisher]
       ansible.builtin.git:
         repo: https://github.com/almonium-platform/almonium-studio.git
         dest: "{{ lexicon_home }}/almonium-studio"
@@ -76,6 +77,7 @@
       when: not lexicon_pip.stat.exists
 
     - name: Install the scripts' Python packages
+      tags: [publisher]
       ansible.builtin.pip:
         requirements: "{{ lexicon_home }}/almonium-studio/lexicon/requirements.txt"
         virtualenv: "{{ lexicon_home }}/venv"
@@ -205,6 +207,7 @@
     # senses and comes with the entries' repository: a host set up without it would give a
     # rewritten sense a new id.
     - name: Install the program that publishes new entries to the backends
+      tags: [publisher]
       ansible.builtin.copy:
         src: "{{ lexicon_home }}/almonium-studio/lexicon/host/publish-entries"
         remote_src: true
@@ -215,6 +218,7 @@
       become: true
 
     - name: Start the publish timer
+      tags: [publisher]
       ansible.builtin.systemd:
         name: almonium-lexicon-publish.timer
         enabled: true
