@@ -17,6 +17,13 @@ shared:
     asks_live: "3g"
     planner: "2g"
     aligner: "2560m"
+  # Readers' words written side by side when several are looked up together: the processes
+  # the `asks_live` worker grows to, and the words the studio's lexicon/host/answer-wanted
+  # takes at once (it reads LIVE_ASK_PLACES from the running container). The one number for
+  # both. Three calls at once measured 0.6 GB in that container (5 December 2026), under its
+  # memory_limits.asks_live. The worker takes a new number at the next studio deploy, the
+  # program when "Set Up Lexicon Workspace" restarts it.
+  live_ask_places: 3
 
 deployments:
   prod:

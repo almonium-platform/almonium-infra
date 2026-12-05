@@ -68,6 +68,8 @@ x-studio-environment: &studio-environment
   # a question somebody waits on at a screen (a reader's word without an entry) goes to the
   # `asks_live` container below, never behind the list writers on `asks`
   LIVE_ASK_QUEUE: "asks-live"
+  # how many of them are asked at once; lexicon/host/answer-wanted reads it and takes as many words
+  LIVE_ASK_PLACES: "{{ studio.shared.live_ask_places }}"
   # this host fills the dictionary service (lexicon.almonium.com) by itself; "dictionary" is the
   # page's name for that one target, and a press here sends everything again
   LEXICON_PUBLISH_TARGETS: "dictionary"
@@ -259,9 +261,8 @@ services:
   # entry of a word a reader just looked up, which lexicon/answer_wanted.py marks "live".
   # A worker kept for them alone, so the four places of `asks` can be full of the list
   # writers' words and a reader's word is still asked at once. One process when idle, up to
-  # three as readers' words come together; the studio's lexicon/host/answer-wanted sends no
-  # more than three at once (its PARALLEL), so change the two numbers together. Some 0.8 GB a
-  # running CLI.
+  # `live_ask_places` as readers' words come together; the studio's lexicon/host/answer-wanted
+  # reads the same number (LIVE_ASK_PLACES) and takes no more words at once.
   asks_live:
     image: "{{ deploy_image_reference }}"
     container_name: "almonium_studio_asks_live_{{ deploy_environment }}_{{ deploy_slot }}"
@@ -272,7 +273,7 @@ services:
       - almonium_studio.config
       - worker
       - --loglevel=INFO
-      - --autoscale=3,1
+      - "--autoscale={{ studio.shared.live_ask_places }},1"
       - --prefetch-multiplier=1
       - --queues=asks-live
       - "--hostname=asks-live-oci@%h"
