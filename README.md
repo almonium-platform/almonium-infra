@@ -154,7 +154,9 @@ and a reader's word is still asked at once.
 Production's books stack also runs a `plans` worker and a `planner` loop
 (`deployments.prod.plans` in `ansible/vars/apps/studio/vars.yaml`): the jobs
 that call the owner's Codex and Claude plans, on the sign-ins kept on the host
-under `~/.local/share/almonium-factory-pilot`, one job at a time. A deploy
+under `~/.local/share/almonium-factory-pilot`, one job at a time. The Claude
+login is configured as `claude-almo` under that directory. On the existing
+host that path links to the original sign-in directory, `claude-home`. A deploy
 does not cut such a job off: the previous slot's `plans` container is told to
 stop and left to finish, for up to six hours, and removed when it exits. So
 one `almonium_studio_plans_prod_<previous slot>` container outliving a deploy

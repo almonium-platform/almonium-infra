@@ -49,7 +49,7 @@ x-studio-environment: &studio-environment
   CLAUDE_CODE_BINARY: {{ (app_cfg.plans.claude_bin_dir ~ '/claude') | to_json }}
   ANTIGRAVITY_BINARY: {{ (app_cfg.plans.claude_bin_dir ~ '/agy') | to_json }}
   CODEX_HOMES: {{ (app_cfg.plans.home ~ '/codex-home') | to_json }}
-  CLAUDE_CONFIG_DIRS: {{ (app_cfg.plans.home ~ '/claude-home') | to_json }}
+  CLAUDE_CONFIG_DIRS: {{ (app_cfg.plans.home ~ '/claude-almo') | to_json }}
   # one call at a time, whatever the job
   CODEX_WORKERS: "1"
   CLAUDE_CODE_WORKERS: "1"
@@ -215,7 +215,7 @@ services:
       <<: *studio-environment
       HOME: {{ (app_cfg.plans.home ~ '/home') | to_json }}
       CODEX_HOME: {{ (app_cfg.plans.home ~ '/codex-home') | to_json }}
-      CLAUDE_CONFIG_DIR: {{ (app_cfg.plans.home ~ '/claude-home') | to_json }}
+      CLAUDE_CONFIG_DIR: {{ (app_cfg.plans.home ~ '/claude-almo') | to_json }}
       # the programs are mounted read-only; the owner updates them on the host
       DISABLE_AUTOUPDATER: "1"
     volumes: &studio-plans-volumes
