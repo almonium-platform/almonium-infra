@@ -335,9 +335,9 @@ an upsert, and resources stay editable in the UI; export UI edits back here):
   PostgreSQL (connections, sizes, transactions, oldest open transaction, cache
   hits, deadlocks), host, per-container memory/CPU/restarts, RabbitMQ queues
   and dead letters, and outside-in uptime with TLS expiry;
-- `alerting/`: 30 rules in folder Almonium (critical: prod backend down,
+- `alerting/`: 31 rules in folder Almonium (critical: prod backend down,
   dictionary service down, public endpoint failing, telemetry silent, 5xx rate, disk, memory under 8%,
-  PostgreSQL down; warning: memory under 20%, memory pressure, backup overdue,
+  PostgreSQL down; warning: memory under 20%, memory pressure, database or laptop backup overdue,
   error logs, OOM kills, crash loops, heap per application and slot, DB pool
   waits, dead letters, backlog, missing consumers, RabbitMQ alarms, TLS expiry,
   staging down, PostgreSQL connections, long transactions, deadlocks), sent
@@ -415,6 +415,14 @@ or unconfirmed book editions and their restore dependencies, including source
 files and paid answers. It keeps seven daily, four weekly and twelve monthly
 snapshots. Studio's `docs/SYNC.md`, “Backups”, describes the selection and
 restore drill. Server retention operates on `almonium-postgres` alone.
+
+The server's `laptop-backup-check.timer` lists the laptop repository's snapshot
+metadata in B2 hourly and publishes the latest upload time through Alloy.
+Grafana's **Laptop backup overdue** warns if the latest snapshot is over
+36 hours old or the metric is missing. The check runs while the laptop is offline
+and uses B2 list requests. For failures, check the laptop's
+`journalctl --user -u almonium-backup.service` and the server's
+`journalctl -u laptop-backup-check.service`.
 
 The restic password is required to restore data. Keep it in a password manager
 as well as the encrypted vault; it cannot be recovered from Backblaze.

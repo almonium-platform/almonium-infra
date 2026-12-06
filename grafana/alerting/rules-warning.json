@@ -1119,6 +1119,68 @@
       ]
     },
     {
+      "uid": "alm-laptop-backup-stale",
+      "title": "Laptop backup overdue",
+      "condition": "C",
+      "for": "0s",
+      "noDataState": "Alerting",
+      "execErrState": "KeepLast",
+      "labels": {
+        "severity": "warning",
+        "project": "almonium"
+      },
+      "annotations": {
+        "summary": "The Studio laptop backup has no snapshot newer than 36 hours in Backblaze B2.",
+        "description": "On the laptop, check `systemctl --user status almonium-backup.timer` and `journalctl --user -u almonium-backup.service`. If the metric is missing, check `journalctl -u laptop-backup-check.service` on the server.",
+        "runbook_url": "https://github.com/almonium-platform/almonium-studio/blob/develop/docs/SYNC.md#backups"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-prom",
+          "model": {
+            "refId": "A",
+            "expr": "(time() - max(laptop_backup_last_snapshot_timestamp_seconds)) / 3600",
+            "instant": true,
+            "range": false
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last"
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    36
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "uid": "alm-ai-plan-unread",
       "title": "AI plan cannot be read",
       "condition": "C",
