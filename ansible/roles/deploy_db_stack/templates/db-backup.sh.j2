@@ -21,15 +21,18 @@ databases=(
   {{ tenant.db_name | to_json }}
 {% endfor %}
 )
+dump_paths=()
 
 for db_name in "${databases[@]}"; do
-  if docker exec postgres psql -U "$db_admin_user" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$db_name'" | grep -qx 1; then
+  db_exists=$(docker exec postgres psql -U "$db_admin_user" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$db_name'")
+  if [[ "$db_exists" == 1 ]]; then
     dump_path="$backup_dir/${db_name}_${timestamp}.dump"
     # Uncompressed (-Z0): restic compresses and deduplicates by content, and a compressed dump
     # looks entirely new every night, so each night uploaded ~650 MB of unchanged data
     # (December 2026). Written under a temporary name and renamed once pg_dump succeeded.
     docker exec postgres pg_dump -U "$db_admin_user" -Fc -Z0 -d "$db_name" > "$dump_path.part"
     mv "$dump_path.part" "$dump_path"
+    dump_paths+=("$dump_path")
 
     # Only this database's own dumps: the name is followed by its timestamp's digits, so
     # "almonium" does not also match almonium_studio_* and almonium_staging_*. One line per
@@ -42,12 +45,15 @@ for db_name in "${databases[@]}"; do
   fi
 done
 
-if ! restic cat config >/dev/null 2>&1; then
-  restic init
+if [[ ! -v 'dump_paths[0]' ]]; then
+  echo 'No PostgreSQL dumps were created' >&2
+  exit 1
 fi
 
-restic backup --tag postgres-dumps "$backup_dir"
-restic forget --prune \
+restic cat config >/dev/null
+# Keep directory-based history and the timestamped file lists in one group per host.
+restic backup --tag postgres-dumps --group-by host,tags -- "${dump_paths[@]}"
+restic forget --tag postgres-dumps --group-by host,tags --prune \
   --keep-daily {{ db_backup_config.retention.keep_daily }} \
   --keep-weekly {{ db_backup_config.retention.keep_weekly }} \
   --keep-monthly {{ db_backup_config.retention.keep_monthly }}

@@ -381,7 +381,9 @@ looks entirely new to restic's deduplication, so until December 2026 every night
 uploaded about 650 MB of unchanged data. The
 B2 key ID, key, and restic repository password are in the encrypted DB vault;
 the bucket, schedule, and retention policy are in
-`ansible/vars/stacks/db/vars.yaml` under `db_backup_defaults`.
+`ansible/vars/stacks/db/vars.yaml` under `db_backup_defaults`. Initialize new
+repositories separately before the first run. A failed repository read stops
+the job and records restic's error in the service journal.
 
 The `db-backup.timer` runs daily at 03:15 server time with up to ten minutes of
 random delay. It keeps the newest local dump per database (the history is in
@@ -390,6 +392,9 @@ four weekly, and three monthly remote snapshots. Three months is a promise, not
 a default: the public account-deletion page and the Privacy Policy tell users a
 deleted account leaves the backups within 90 days. With three monthly
 snapshots it is gone from all of them within about 62 days. Raising `keep_monthly` means changing those pages first.
+Each snapshot includes only the dumps finished during that run. Retention groups
+the `postgres-dumps` snapshots by host so older directory snapshots age out
+under the same policy as the new snapshots.
 
 Each successful run writes `db_backup_last_success_timestamp_seconds` to
 `/var/lib/node-exporter-textfile/db_backup.prom`; Alloy's textfile collector
