@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the latest laptop backup snapshot in Backblaze B2
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/db-backup.env
+UnsetEnvironment=RESTIC_PASSWORD RESTIC_REPOSITORY
+ExecStart=/usr/local/sbin/laptop-backup-check {{ db_backup_config.b2.bucket | to_json }} {{ db_backup_config.b2.laptop_prefix | to_json }}
+TimeoutStartSec=60s

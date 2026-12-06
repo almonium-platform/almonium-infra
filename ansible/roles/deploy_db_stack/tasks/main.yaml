@@ -106,6 +106,7 @@
       - db_backup_config.b2 is defined
       - (db_backup_config.b2.bucket | default('') | length) > 0
       - (db_backup_config.b2.prefix | default('') | length) > 0
+      - (db_backup_config.b2.laptop_prefix | default('') | length) > 0
       - (db_backup_config.b2.application_key_id | default('') | length) > 0
       - (db_backup_config.b2.application_key | default('') | length) > 0
       - (db_backup_config.restic_password | default('') | length) > 0
@@ -157,6 +158,32 @@
 - name: Enable database backup timer
   ansible.builtin.systemd:
     name: db-backup.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Install laptop backup snapshot checker
+  ansible.builtin.copy:
+    src: laptop-backup-check.py
+    dest: /usr/local/sbin/laptop-backup-check
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install laptop backup check units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - laptop-backup-check.service
+    - laptop-backup-check.timer
+
+- name: Enable laptop backup check timer
+  ansible.builtin.systemd:
+    name: laptop-backup-check.timer
     enabled: true
     state: started
     daemon_reload: true

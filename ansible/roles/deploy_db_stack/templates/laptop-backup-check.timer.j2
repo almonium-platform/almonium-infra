@@ -1,0 +1,10 @@
+[Unit]
+Description=Check laptop backup freshness hourly
+
+[Timer]
+OnActiveSec=1min
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

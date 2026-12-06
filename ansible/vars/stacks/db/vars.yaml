@@ -4,6 +4,7 @@ db_backup_defaults:
   b2:
     bucket: "oci-db-backup"
     prefix: "almonium-postgres"
+    laptop_prefix: "almonium-books-laptop"
   schedule: "*-*-* 03:15:00"
   retention:
     keep_daily: 7
