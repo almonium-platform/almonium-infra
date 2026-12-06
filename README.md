@@ -404,15 +404,12 @@ ssh oci 'sudo systemctl start db-backup.service'
 ssh oci 'sudo journalctl -u db-backup.service -n 50 --no-pager'
 ```
 
-The same bucket holds a second restic repository, `almonium-books-laptop`, with
-the same key and password: the owner's laptop backs its books database and
-source files up there once a day (`almonium-studio` `laptop-backup`,
-`./plan-service install-backup`). The laptop is where every book is made, so its
-database is the only full record of unpublished editions, production history
-and the AI ledger. It holds no reader accounts, so the 90-day promise above
-does not bind it; it keeps seven daily, four weekly and twelve monthly
-snapshots. The server's `restic forget` runs in its own repository and never
-reaches it.
+The same bucket holds the laptop's separate restic repository,
+`almonium-books-laptop`. The Studio's `laptop-backup` job now stores unfinished
+or unconfirmed book editions and their restore dependencies, including source
+files and paid answers. It keeps seven daily, four weekly and twelve monthly
+snapshots. Studio's `docs/SYNC.md`, “Backups”, describes the selection and
+restore drill. Server retention operates on `almonium-postgres` alone.
 
 The restic password is required to restore data. Keep it in a password manager
 as well as the encrypted vault; it cannot be recovered from Backblaze.
