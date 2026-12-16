@@ -251,6 +251,7 @@ environment reads the other's data. The host's writers publish into it.
 | Database and login | tenant `almonium_lexicon:prod` in `ansible/vars/stacks/db/vars.yaml` |
 | Database password | `postgres_tenant_passwords["almonium_lexicon:prod"]` in the DB vault and, the same value, `lexicon.db.password` in the shared Almonium vault |
 | Signature | `books.publisher_secret` of the shared Almonium vault: the backends sign their questions with it and the writers their publications |
+| Asking only | `lexicon.asker_secret` of the shared Almonium vault (`LEXICON_ASKER_SECRET`): asks and requests missing entries, publishes nothing. The owner's laptop signs with it (`LEXICON_SECRET` in the backend's and the studio's `.env`) and keeps no dictionary of its own |
 | Clips | the R2 bucket `almonium-audio`, with the token in the shared Almonium vault |
 | Where the backends find it | `shared.lexicon_url` in `ansible/vars/apps/almonium/vars.yaml` (`LEXICON_URL`) |
 

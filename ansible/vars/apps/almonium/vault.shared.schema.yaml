@@ -28,5 +28,8 @@ audio:
 # tenant almonium_lexicon:prod, the same value as its postgres_tenant_passwords
 # entry in the DB vault. Here because the service is one for both environments.
 lexicon:
+  # Asks the dictionary and publishes nothing (LEXICON_ASKER_SECRET): what the
+  # owner's laptop signs with instead of studio.publisher_secret.
+  asker_secret: ""
   db:
     password: ""

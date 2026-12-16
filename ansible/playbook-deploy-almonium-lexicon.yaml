@@ -51,6 +51,13 @@
           - almonium_shared.studio.publisher_secret | string | length >= 32
         fail_msg: "Almonium Studio publication secret is incomplete."
 
+    - name: Validate the asker secret
+      ansible.builtin.assert:
+        that:
+          - almonium_shared.lexicon.asker_secret | string | length >= 32
+          - almonium_shared.lexicon.asker_secret != almonium_shared.studio.publisher_secret
+        fail_msg: "lexicon.asker_secret is missing from the shared Almonium vault, or is the publisher secret."
+
     - name: Validate audio bucket credentials
       ansible.builtin.assert:
         that:
