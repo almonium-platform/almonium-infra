@@ -61,8 +61,9 @@ x-studio-environment: &studio-environment
   FACTORY_LEVELS: {{ app_cfg.plans.factory_levels | to_json }}
   # only the books readers opened here; the wanted queue stays the laptop's
   FACTORY_WANTED_QUEUE: "false"
-  # covers are chosen on the laptop and arrive by sync; judged here too, each was paid twice
-  COVER_JUDGE: ""
+  # covers are chosen here since the laptop's sync was switched off (22 December 2026); a work
+  # that has a decision is not judged again
+  COVER_JUDGE: {{ app_cfg.plans.cover_judge | to_json }}
   # single questions go to the `asks` container below, not behind a book on `plans`
   ASK_QUEUE: "asks"
   # a question somebody waits on at a screen (a reader's word without an entry) goes to the
