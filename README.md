@@ -412,6 +412,22 @@ ssh oci 'sudo systemctl start db-backup.service'
 ssh oci 'sudo journalctl -u db-backup.service -n 50 --no-pager'
 ```
 
+To restore, read a dump out of the newest snapshot and load it. The first command runs on
+the DB host, so the B2 keys stay there; `restic snapshots` in its place lists what there is:
+
+```bash
+ssh oci 'sudo systemd-run --quiet --pipe --wait -p EnvironmentFile=/etc/db-backup.env \
+  -p Environment=HOME=/root restic dump --no-lock latest /opt/db/backups/<name>_<time>.dump \
+  | zstd -1' | zstd -d > <name>.dump
+createdb <name> && pg_restore -d <name> -j 2 <name>.dump   # PostgreSQL 16; create the roles first
+```
+
+Restore drill, 23 December 2026: all six databases were read back from B2 onto the laptop
+and loaded into an empty PostgreSQL 16 without an error. The files matched the originals byte
+for byte, and every table's row count matched the live database apart from what had been written
+since. The two large ones took about seven minutes to download and four to load; the studio's
+book files were restored too and were identical.
+
 The same bucket holds the laptop's separate restic repository,
 `almonium-books-laptop`. The Studio's `laptop-backup` job now stores unfinished
 or unconfirmed book editions and their restore dependencies, including source
