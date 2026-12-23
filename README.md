@@ -532,3 +532,54 @@ are managed separately.
 
 The database and RabbitMQ roles also ensure Docker is installed and running,
 so existing hosts remain deployable without first running the bootstrap.
+
+## Moving to a new server
+
+Every timer, script and service on the host is installed from a repository; nothing
+is set up by typing on the server. Keep it so: a new timer or script goes into a
+role or playbook here first. (Checked against the live host on 23 December 2026.)
+
+### What sets up what
+
+| On the host | Comes from |
+| --- | --- |
+| Docker, the `almonium` user, networks, swap, journal limit, daily image clean-up (`docker-cleanup.timer`) | `playbook-bootstrap-host.yaml` |
+| PostgreSQL, PgBouncer, `db-backup.timer`, `laptop-backup-check.timer` | `playbook-deploy-db.yaml` |
+| RabbitMQ; Traefik; Alloy and `almonium-ai-plans-metrics.timer` | `playbook-deploy-rabbitmq.yaml`; workflow "Deploy Traefik"; `playbook-deploy-monitoring.yaml` |
+| The dictionary's writers, sync, publish, repair and status timers, and the daily removal of old Gemini sessions | `playbook-setup-lexicon-workspace.yaml`, units in `ansible/files/lexicon/` |
+| The applications and sites | the `playbook-deploy-*` of each, run by its repository's pipeline |
+| Wordle bot and the voice bots | plain `docker run` in the workflows of `okuzan/wordle-bot`, `okuzan/lb-voice-bot`, `okuzan/detroit-voice-bot` |
+
+To see what a host has and compare: `ls /etc/systemd/system/*.timer /usr/local/sbin /etc/tmpfiles.d`.
+
+### What has to be copied or restored
+
+No playbook brings these back:
+
+| What | Where | How |
+| --- | --- | --- |
+| All databases (`backup: true` tenants) | restic in Backblaze B2 | restore the newest `almonium-postgres` snapshot, `pg_restore` each dump |
+| Dictionary entries | `almonium-lexicon-data` on GitHub | the workspace playbook clones it |
+| Studio's source files | `/home/almonium/studio/prod/media` | copy; **not in the nightly backup** |
+| Sign-ins of Codex, Claude and Gemini, and those programs | `~/.local/share/almonium-factory-pilot`, `~/.local/bin`, `~/.local/share/claude` | copy, or sign in again |
+| Release downloads | `~/secundor/downloads`, `~/eonkeep/downloads` | copy |
+| Small site data | `~/voices`, `~/wordle-bot-data`, `~/cosmos/data`, `~/syncthing/config` | copy |
+| Emby's settings and the media library | `/var/lib/emby`, `~/media` | copy (about 16 GB) |
+| Certificates | `~/infra/traefik/acme.json` | copy, or let Traefik ask for new ones |
+| The key for the entries repository | `~/.ssh/lexicon_data_key` | the playbook makes a new one; register it as a deploy key on that repository |
+
+The Wiktionary index is rebuilt by the workspace playbook when it is missing.
+
+### Order
+
+1. Open ports 22, 80 and 443 in the cloud's own firewall.
+2. Put the new address in `ansible/inventory/hosts.ini`, and in the host variable or
+   secret of every repository that deploys here, the bots' included.
+3. Run the bootstrap above, then the DB, RabbitMQ, Traefik and monitoring workflows.
+4. Stop the applications and the dictionary's timers on the old host, run
+   `db-backup.service` there once more, and restore that snapshot on the new one.
+5. Copy the folders in the table, run "Set Up Lexicon Workspace", then deploy each application.
+6. Point DNS at the new host, check the sites, and only then stop the old one. Two hosts must
+   not run the backup or the dictionary's timers at once.
+
+This order has not been rehearsed on an empty server yet.

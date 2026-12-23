@@ -186,6 +186,15 @@
         - almonium-lexicon-wanted.service
       become: true
 
+    - name: Have old Gemini sessions removed daily
+      ansible.builtin.copy:
+        src: lexicon/almonium-gemini-sessions.conf
+        dest: /etc/tmpfiles.d/almonium-gemini-sessions.conf
+        owner: root
+        group: root
+        mode: "0644"
+      become: true
+
     - name: Start the writers' timer
       ansible.builtin.systemd:
         name: almonium-lexicon-writers.timer
