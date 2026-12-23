@@ -1,0 +1,19 @@
+# www.almonium.com sends every visitor to the same page on almonium.com.
+http:
+  routers:
+    almonium-www:
+      rule: "Host(`www.almonium.com`)"
+      entryPoints:
+        - websecure
+      service: noop@internal
+      middlewares:
+        - almonium-www-to-bare
+      tls:
+        certResolver: porkbun
+
+  middlewares:
+    almonium-www-to-bare:
+      redirectRegex:
+        regex: '^https?://www\.almonium\.com/(.*)'
+        replacement: "https://almonium.com/${1}"
+        permanent: true

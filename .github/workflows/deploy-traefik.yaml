@@ -29,6 +29,8 @@ jobs:
 
             cd /home/almonium/infra/traefik
             mkdir -p /home/almonium/traefik_dynamic
+            # Routes that belong to no single service; Traefik reloads them by itself.
+            install -m 644 dynamic/*.yaml /home/almonium/traefik_dynamic/
             
             export SHELL_PORKBUN_API_KEY="${{ secrets.PORKBUN_API_KEY }}"
             export SHELL_PORKBUN_SECRET_KEY="${{ secrets.PORKBUN_SECRET_KEY }}"

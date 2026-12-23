@@ -45,7 +45,7 @@ ansible/
   roles/                Reusable app-slot, database, and RabbitMQ roles
   vars/                 App/stack configuration and encrypted vaults
 services/               Compose definitions for application-adjacent stacks
-traefik/                Edge proxy Compose definition
+traefik/                Edge proxy Compose definition; `dynamic/` holds routes no single service owns (the `www` redirect)
 nginx-configs/          Shared frontend Nginx configuration
 .github/workflows/      Push/manual deployment entry points
 ```
@@ -58,7 +58,7 @@ nginx-configs/          Shared frontend Nginx configuration
 - **Sync Infra** updates that checkout after every push to `main`. Keep it: it
   makes the checkout useful for manual operations and for application CI that
   deploys from it.
-- **Traefik** updates its checkout itself, then runs Docker Compose.
+- **Traefik** updates its checkout itself, copies `traefik/dynamic/` into place, then runs Docker Compose.
 - **PostgreSQL** and **RabbitMQ** are applied by Ansible from the GitHub runner.
   Their roles manage shared networks, persistent state, tenants/vhosts, and
   credentials.
