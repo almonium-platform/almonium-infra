@@ -5,6 +5,10 @@ db_backup_defaults:
     bucket: "oci-db-backup"
     prefix: "almonium-postgres"
     laptop_prefix: "almonium-books-laptop"
+  # Folders stored in the same nightly snapshot as the dumps. The studio's media holds the
+  # original book files (EPUB and TEI XML), which are in no database and no repository.
+  folders:
+    - /home/almonium/studio/prod/media
   schedule: "*-*-* 03:15:00"
   retention:
     keep_daily: 7

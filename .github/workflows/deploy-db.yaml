@@ -14,7 +14,7 @@ on:
 jobs:
   deploy-db:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20  # it dumps every database first, and they grow
     steps:
       - name: Checkout infra repo
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

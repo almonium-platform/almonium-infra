@@ -111,7 +111,8 @@
       - (db_backup_config.b2.application_key | default('') | length) > 0
       - (db_backup_config.restic_password | default('') | length) > 0
       - db_backup_config.retention is defined
-    fail_msg: "db_backup B2 credentials, repository password, bucket, prefix, and retention must be configured."
+      - (db_backup_config.folders | default([]) | length) > 0
+    fail_msg: "db_backup B2 credentials, repository password, bucket, prefix, folders, and retention must be configured."
 
 - name: Configure restic backup environment
   ansible.builtin.template:

@@ -6,6 +6,13 @@ readonly db_admin_user={{ db_admin_user | to_json }}
 # Only the newest dump of each database stays on the host: the history is in restic, and the
 # dumps are uncompressed now, so seven of each would fill the disk.
 readonly local_retention=1
+# Stored beside the dumps. A folder that is not there makes restic fail once the rest is stored,
+# so the success time below goes stale and Grafana says so.
+folders=(
+{% for folder in db_backup_config.folders %}
+  {{ folder | to_json }}
+{% endfor %}
+)
 
 exec 9>/run/lock/db-backup.lock
 flock -n 9 || exit 0
@@ -52,7 +59,8 @@ fi
 
 restic cat config >/dev/null
 # Keep directory-based history and the timestamped file lists in one group per host.
-restic backup --tag postgres-dumps --group-by host,tags -- "${dump_paths[@]}"
+# The tag is older than the folders; it stays, because the retention goes by it.
+restic backup --tag postgres-dumps --group-by host,tags -- "${dump_paths[@]}" "${folders[@]}"
 restic forget --tag postgres-dumps --group-by host,tags --prune \
   --keep-daily {{ db_backup_config.retention.keep_daily }} \
   --keep-weekly {{ db_backup_config.retention.keep_weekly }} \

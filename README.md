@@ -393,7 +393,9 @@ four weekly, and three monthly remote snapshots. Three months is a promise, not
 a default: the public account-deletion page and the Privacy Policy tell users a
 deleted account leaves the backups within 90 days. With three monthly
 snapshots it is gone from all of them within about 62 days. Raising `keep_monthly` means changing those pages first.
-Each snapshot includes only the dumps finished during that run. Retention groups
+Each snapshot includes the dumps finished during that run and the folders listed under
+`db_backup_defaults.folders` (since 23 December 2026: the studio's original book files,
+`/home/almonium/studio/prod/media`). Retention groups
 the `postgres-dumps` snapshots by host so older directory snapshots age out
 under the same policy as the new snapshots.
 
@@ -560,7 +562,7 @@ No playbook brings these back:
 | --- | --- | --- |
 | All databases (`backup: true` tenants) | restic in Backblaze B2 | restore the newest `almonium-postgres` snapshot, `pg_restore` each dump |
 | Dictionary entries | `almonium-lexicon-data` on GitHub | the workspace playbook clones it |
-| Studio's source files | `/home/almonium/studio/prod/media` | copy; **not in the nightly backup** |
+| The studio's original book files | `/home/almonium/studio/prod/media` | copy, or restore from the same `almonium-postgres` snapshot |
 | Sign-ins of Codex, Claude and Gemini, and those programs | `~/.local/share/almonium-factory-pilot`, `~/.local/bin`, `~/.local/share/claude` | copy, or sign in again |
 | Release downloads | `~/secundor/downloads`, `~/eonkeep/downloads` | copy |
 | Small site data | `~/voices`, `~/wordle-bot-data`, `~/cosmos/data`, `~/syncthing/config` | copy |
