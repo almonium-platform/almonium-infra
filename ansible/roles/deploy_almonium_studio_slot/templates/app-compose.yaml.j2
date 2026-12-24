@@ -60,6 +60,7 @@ x-studio-environment: &studio-environment
   # the 15-minute pass also asks which meaning new book sentences show (studio
   # docs/BOOK_EXAMPLES.md); only here, where the one library lives
   BOOK_EXAMPLES_AUTO: "true"
+  BOOK_SUMMARIES_AUTO: "true"
   FACTORY_MAX_PRODUCTIONS: "2"
   FACTORY_LEVELS: {{ app_cfg.plans.factory_levels | to_json }}
   # only the books readers opened here; the wanted queue stays the laptop's
