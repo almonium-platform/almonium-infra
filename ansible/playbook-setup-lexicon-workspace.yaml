@@ -140,6 +140,15 @@
               IdentityFile ~/.ssh/lexicon_data_key
               IdentitiesOnly yes
 
+    # A new host has never met GitHub, and the clone below would stop at "Host key
+    # verification failed" (andromeda, 24 December 2026). The key is the one GitHub publishes
+    # (docs.github.com, "GitHub's SSH key fingerprints").
+    - name: Know GitHub's host key
+      ansible.builtin.known_hosts:
+        path: /home/almonium/.ssh/known_hosts
+        name: github.com
+        key: github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+
     - name: Fetch the entries repository
       ansible.builtin.command:
         cmd: >-
