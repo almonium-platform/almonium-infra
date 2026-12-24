@@ -12,8 +12,8 @@ shared:
     worker: "4g"
     live: "2g"
     sync: "2g"
-    plans: "3g"
-    asks: "4g"
+    plans: "4g"
+    asks: "6g"
     asks_live: "3g"
     planner: "2g"
     aligner: "2560m"
@@ -34,16 +34,29 @@ shared:
   # of that afternoon the load stood at 50, a release could not stop its old containers in the
   # 70 seconds it allows (14:04 UTC), both sets ran side by side, swap filled and the host
   # stopped answering for ten minutes. Back to 8. What limits this host is its four cores.
+  #
+  # All of that was the first host, which the studio shared with everything else. Since
+  # 24 December 2026 it has andromeda to itself (4 cores, 24 GB, 4 GB swap), and the owner
+  # asked for the limits to go up so that queues drain fast. Measured there that evening with
+  # 8 question places and 4 book places all busy and 160 jobs waiting: load 3 to 3.6, 12 GB
+  # free, the `asks` container 1.34 GB (0.14 GB a call) and the live `plans` worker 0.99 GB
+  # (0.17 GB a job). So `ask_places` 24 is some 3.6 GB and `plan_places` 12 some 2.3 GB, with
+  # up to three earlier plans workers finishing at 1.6 GB each on a day of many releases:
+  # about 14 GB in use on an ordinary day and 22 GB at the very worst. `memory_limits.asks`
+  # and `.plans` went up with them (6g, 4g). `worker_places` stays: its queue was empty and a
+  # process with the language models is 1.9 GB. If the load there stands above 8 or swap
+  # fills, take `ask_places` down first (the studio's RUNBOOK says how, without a release).
   worker_places: 2
-  plan_places: 4
+  plan_places: 12
   # How many earlier `plans` workers may be finishing their jobs at once. A release starts a
   # new one and tells the one before to take nothing new and finish (playbook: "Let the
   # earlier plans workers finish"); a worker with a book in hand can take hours, and releases
   # come minutes apart. One that finishes holds its jobs' processes and no more, about half a
   # gigabyte with all four places busy (24 December 2026); a fourth is stopped at once and its
   # jobs go back to the queue, which is what every release did to the second one before.
+  # With `plan_places` 12 a finishing worker holds up to twelve jobs, some 1.6 GB.
   plans_finishing_max: 3
-  ask_places: 8
+  ask_places: 24
   # Readers' words written side by side when several are looked up together: the processes
   # the `asks_live` worker grows to, and the words the studio's lexicon/host/answer-wanted
   # takes at once (it reads LIVE_ASK_PLACES from the running container). The one number for
