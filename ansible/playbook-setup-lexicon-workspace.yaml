@@ -15,10 +15,19 @@
 #
 # Run again whenever the scripts or the word lists changed: it only moves the checkout, and
 # builds the index for a language that has none. It starts no writer and calls no model.
+#
+# The workspace lives where the studio does (its programs reach the studio's container on the
+# same host). Two hosts must never run its timers at once: they would write and publish the same
+# words twice. So they run only on `studio_live_host` (group_vars): on any other host this
+# playbook installs everything and leaves every timer and service stopped and disabled
+# (-e lexicon_running=false does the same on the live host).
 - name: Set up the dictionary workspace
-  hosts: almonium
+  # the first host unless another group of the inventory is named: -e target_host=andromeda
+  hosts: "{{ target_host | default('almonium') }}"
   vars:
     lexicon_home: /home/almonium/lexicon
+    # the timers and services run only beside the studio that does the work
+    lexicon_running: "{{ (group_names | first) == studio_live_host }}"
     lexicon_scripts_ref: develop
     # the languages entries are written for
     lexicon_languages: [en, de, fr, es, it, pt, uk, ru, pl, nl]
@@ -114,7 +123,7 @@
     # registered by hand as a deploy key with write access on that one repository (README).
     - name: Make the key the host reaches the entries repository with
       ansible.builtin.command:
-        cmd: ssh-keygen -q -t ed25519 -N "" -C oci-lexicon-workspace -f /home/almonium/.ssh/lexicon_data_key
+        cmd: ssh-keygen -q -t ed25519 -N "" -C {{ group_names | first }}-lexicon-workspace -f /home/almonium/.ssh/lexicon_data_key
         creates: /home/almonium/.ssh/lexicon_data_key
 
     - name: Use that key for the entries repository only
@@ -210,16 +219,16 @@
     - name: Start the writers' timer
       ansible.builtin.systemd:
         name: almonium-lexicon-writers.timer
-        enabled: true
-        state: started
+        enabled: "{{ lexicon_running | bool }}"
+        state: "{{ 'started' if (lexicon_running | bool) else 'stopped' }}"
         daemon_reload: true
       become: true
 
     - name: Start the entries' five-minute sync
       ansible.builtin.systemd:
         name: almonium-lexicon-data-sync.timer
-        enabled: true
-        state: started
+        enabled: "{{ lexicon_running | bool }}"
+        state: "{{ 'started' if (lexicon_running | bool) else 'stopped' }}"
         daemon_reload: true
       become: true
 
@@ -242,8 +251,8 @@
       tags: [publisher]
       ansible.builtin.systemd:
         name: almonium-lexicon-publish.timer
-        enabled: true
-        state: started
+        enabled: "{{ lexicon_running | bool }}"
+        state: "{{ 'started' if (lexicon_running | bool) else 'stopped' }}"
         daemon_reload: true
       become: true
 
@@ -263,8 +272,8 @@
     - name: Start the repair timer
       ansible.builtin.systemd:
         name: almonium-lexicon-repair.timer
-        enabled: true
-        state: started
+        enabled: "{{ lexicon_running | bool }}"
+        state: "{{ 'started' if (lexicon_running | bool) else 'stopped' }}"
         daemon_reload: true
       become: true
 
@@ -284,8 +293,8 @@
     - name: Start the nightly list of our books' words
       ansible.builtin.systemd:
         name: almonium-lexicon-books.timer
-        enabled: true
-        state: started
+        enabled: "{{ lexicon_running | bool }}"
+        state: "{{ 'started' if (lexicon_running | bool) else 'stopped' }}"
         daemon_reload: true
       become: true
 
@@ -307,8 +316,8 @@
     - name: Start the writer of wanted entries
       ansible.builtin.systemd:
         name: almonium-lexicon-wanted.service
-        enabled: true
-        state: restarted
+        enabled: "{{ lexicon_running | bool }}"
+        state: "{{ 'restarted' if (lexicon_running | bool) else 'stopped' }}"
         daemon_reload: true
       become: true
 
@@ -328,8 +337,8 @@
     - name: Start the status timer
       ansible.builtin.systemd:
         name: almonium-lexicon-status.timer
-        enabled: true
-        state: started
+        enabled: "{{ lexicon_running | bool }}"
+        state: "{{ 'started' if (lexicon_running | bool) else 'stopped' }}"
         daemon_reload: true
       become: true
 

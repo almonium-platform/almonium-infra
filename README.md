@@ -311,7 +311,7 @@ withdrawal and cover decision (`deployments.prod.api_mirror_urls` in
 `ansible/vars/apps/studio/vars.yaml`), so both show one library.
 
 The studio resolves lexeme and sense ids by asking the dictionary service over
-HTTPS (see "Storage" above); it has no login to the dictionary's database.
+HTTPS (`LEXICON_URL`, under "Secrets and access"); it has no login to the dictionary's database.
 
 ## Monitoring
 
@@ -611,10 +611,12 @@ of the applications listed for it, and back up only those. What else differs on 
 beside the stack's own settings (`db_backup_by_host` in `vars/stacks/db/vars.yaml`: its own
 restic repository, no check of the laptop's backup).
 
-The host playbooks (bootstrap, DB, RabbitMQ) run against `almonium` unless another group is
-named with `-e target_host=<group>`; the workflows here name none, so a push still deploys
-to the first host only. A second host is set up from a machine that holds the vault
-passwords:
+Every host playbook (bootstrap, DB, RabbitMQ, infra checkout, monitoring, the dictionary's
+workspace, the studio) runs against `almonium` unless another group is named with
+`-e target_host=<group>`. A push still deploys to the first host only; the workflows "Deploy
+Traefik", "Deploy Monitoring" and "Set Up Lexicon Workspace", and the studio's "Prod
+Pipeline", take the host as an input when run by hand. The DB and RabbitMQ playbooks have no
+such input yet, so a second host gets them from a machine that holds the vault passwords:
 
 ```bash
 cd ansible
@@ -638,8 +640,14 @@ ansible-playbook -i inventory/hosts.ini playbook-deploy-almonium-studio.yaml \
   --vault-id almonium_shared@<file> --vault-id almonium_prod@<file>
 ```
 
-`studio_standby=true` starts the web container alone: no worker takes a job, no planner
-starts a book, nothing is published. The deploy checks the new slot on the host itself,
+One host's studio does the work, and `group_vars/all/vars.yaml` names it
+(`studio_live_host`). On any other host the studio's playbook starts the web container
+alone, whatever it is passed: no worker takes a job, no planner starts a book, nothing is
+published. The workspace playbook installs everything there and leaves every timer and
+service of the dictionary stopped, and the AI plan metrics are read only on the live host.
+Two hosts working at once would pay for, write and publish the same things twice, so this
+is decided in one line of the repository and not by remembering a switch.
+`studio_standby=true` asks for the web container alone on the live host too. The deploy checks the new slot on the host itself,
 through the host's Traefik and under the public name with the certificate checked, so it
 passes while DNS still points at the other host. The account the plan containers run as is
 looked up on the host (`deployments.prod.plans.owner`), not written as a number.
@@ -681,16 +689,128 @@ No playbook brings these back:
 
 The Wiktionary index is rebuilt by the workspace playbook when it is missing.
 
+### Settings no repository holds
+
+Found when andromeda was set up (24 December 2026). They are made by hand in a web
+console, so write here what was chosen:
+
+| What | Where | Value |
+| --- | --- | --- |
+| The cloud's own firewall | Oracle Cloud, the instance's subnet, its security list | inbound TCP 22, 80 and 443 from anywhere |
+| The boot disk's size | Oracle Cloud, the instance's boot volume | 100 GB on both hosts (the default of 47 GB does not hold the studio's database and its nightly dump) |
+| DNS records | Porkbun, domain `almonium.com` | one A record for each public name, pointing at the host that serves it |
+| Traefik's DNS keys for certificates | GitHub secrets of this repository (`PORKBUN_*`) | not in a vault: a host's Traefik gets them from the workflow "Deploy Traefik" |
+| The key for the entries repository | GitHub, `almonium-lexicon-data`, deploy keys | one write key for each host that has the workspace |
+
+The two hosts are in two Oracle accounts whose private networks have the same numbers, so
+they cannot be joined: what one host asks the other goes over the public names and HTTPS.
+
 ### Order
 
-1. Open ports 22, 80 and 443 in the cloud's own firewall.
+1. Open ports 22, 80 and 443 in the cloud's own firewall, and grow the boot disk.
 2. Put the new address in `ansible/inventory/hosts.ini`, and in the host variable or
    secret of every repository that deploys here, the bots' included.
-3. Run the bootstrap above, then the DB, RabbitMQ, Traefik and monitoring workflows.
+3. Run the bootstrap above, then the DB and RabbitMQ playbooks, `playbook-sync-infra.yaml`,
+   and the Traefik and monitoring workflows with the host named.
 4. Stop the applications and the dictionary's timers on the old host, run
    `db-backup.service` there once more, and restore that snapshot on the new one.
 5. Copy the folders in the table, run "Set Up Lexicon Workspace", then deploy each application.
 6. Point DNS at the new host, check the sites, and only then stop the old one. Two hosts must
-   not run the backup or the dictionary's timers at once.
+   not run the backup of the same databases or the dictionary's timers at once.
 
-This order has not been rehearsed on an empty server yet.
+Steps 1 to 3 and the restore were rehearsed on an empty server on 24 December 2026
+(andromeda, for the studio alone); what that found is fixed in the roles. The other
+applications have not been moved yet.
+
+## Moving the studio to another host
+
+The studio, its database, its queue and the dictionary's writers move together; the backend
+and the dictionary service stay where they are and are reached over HTTPS. Rehearsed up to
+the switch on 24 December 2026, from almonium to andromeda.
+
+### Days before: prepare the new host
+
+Nothing on the old host changes, and the studio keeps working there.
+
+1. Name both hosts in `app_hosts.almonium_studio`; leave `studio_live_host` as it is.
+2. Bootstrap, DB, RabbitMQ and `playbook-sync-infra.yaml` with `-e target_host=<new>`.
+   Workflow "Deploy Traefik" with the host named: it asks for the certificate over DNS, so
+   it has one before any name points at the host.
+3. Restore the newest snapshot of the old host and load the studio's database, to have a
+   copy to look at (commands below). Measured: 6.6 GB from the bucket in 74 seconds,
+   `pg_restore -j 4` in 7 minutes.
+4. The studio's "Prod Pipeline", run by hand with the new host: the web container alone, on
+   the restored copy. It answers under the public name on the host itself
+   (`curl --resolve studio.almonium.com:443:127.0.0.1 https://studio.almonium.com/health/`).
+5. "Set Up Lexicon Workspace" and "Deploy Monitoring" with the host named. The first builds
+   the Wiktionary index (most of an hour) and starts no timer.
+6. Register the workspace's new key (`~/.ssh/lexicon_data_key.pub` on the new host) as a
+   write deploy key of `almonium-lexicon-data`, and run the workspace workflow again: it
+   stops at "Fetch the entries repository" until the key is there.
+7. Copy the programs and sign-ins of Codex, Claude and Gemini
+   (`~/.local/share/almonium-factory-pilot`, `~/.local/bin`, `~/.local/share/claude`), or
+   sign in again on the new host.
+
+### The switch
+
+The studio is away for about 25 minutes: 12 for the last backup, 2 for the restore, 7 for
+the load, the rest for the release.
+
+1. Stop whatever asks the old host from outside: a laptop's question worker
+   (`systemctl --user stop almonium-asks-laptop`, then `almonium-asks-tunnel`).
+2. On the old host, stop the dictionary's timers and let what runs finish, then send its
+   entries to GitHub one last time:
+
+   ```bash
+   sudo systemctl disable --now 'almonium-lexicon-*.timer' almonium-lexicon-wanted.service
+   systemctl list-units 'almonium-lexicon-*' --state=running   # wait until none
+   sudo systemctl start almonium-lexicon-data-sync.service
+   ```
+
+3. On the old host, stop the studio. The plans workers finish the calls they have (up to
+   six hours each; look at what they hold first and choose a quiet hour):
+
+   ```bash
+   docker ps --format '{{.Names}}' | grep '^almonium_studio_' | grep -v '_plans_' | xargs docker stop
+   docker ps --format '{{.Names}}' | grep '^almonium_studio_plans_' | xargs -r docker stop --time 21600
+   ```
+
+4. On the old host: `sudo systemctl start db-backup.service` (the last backup).
+5. On the new host, restore it and load it over the copy:
+
+   ```bash
+   sudo systemd-run --quiet --wait --collect --pipe --property=EnvironmentFile=/etc/db-backup.env \
+     sh -c 'export RESTIC_REPOSITORY=b2:oci-db-backup:almonium-postgres; restic restore latest \
+       --target /opt/db/restore --include "/opt/db/backups/almonium_studio_*.dump" \
+       --include /home/almonium/studio/prod/media'
+   sudo rsync -a --delete /opt/db/restore/home/almonium/studio/prod/media/ /home/almonium/studio/prod/media/
+   docker stop $(docker ps --format '{{.Names}}' | grep '^almonium_studio_')
+   docker exec postgres psql -U postgres -c 'DROP DATABASE almonium_studio WITH (FORCE)' \
+     -c 'CREATE DATABASE almonium_studio OWNER almonium_studio_prod'
+   sudo sh -c 'mv /opt/db/restore/opt/db/backups/almonium_studio_*.dump /opt/db/backups/moved.dump'
+   docker exec postgres pg_restore -U postgres -d almonium_studio -j 4 /backups/moved.dump
+   sudo rm -rf /opt/db/restore /opt/db/backups/moved.dump
+   ```
+
+6. Copy the workspace's own notes from the old host to the new one: `publish-state.json`,
+   `spellings-state.json` and `suggestions-state.json` in `/home/almonium/lexicon/data`.
+7. Here, set `studio_live_host` to the new host and push. In the studio's repository, make
+   the new host the default of its release workflows and push: that release starts the
+   whole studio on the new host.
+8. "Set Up Lexicon Workspace" with the new host (the timers start now), and "Deploy
+   Monitoring" for both hosts (the plan metrics move).
+9. Point `studio.almonium.com` at the new host (Porkbun). Until the record is seen
+   everywhere, readers of the old address get the old host's Traefik, which has no studio
+   behind it any more.
+10. A laptop's question worker: point `ASKS_HOST` at the new host and start it again.
+
+### Afterwards, on the old host
+
+Take the old host off `app_hosts.almonium_studio` and run its DB and RabbitMQ playbooks:
+the studio's database stops being backed up there and its broker login goes. No playbook
+removes what is left, so remove by hand: the studio's containers and
+`~/deploy_slots/almonium-studio-*`, its route file in `~/traefik_dynamic`, the database
+`almonium_studio` and the role that read the dictionary for it
+(`almonium_studio_lexicon_prod`, with its passwords in the vaults), the broker's vhost
+`/almonium_studio_prod`, the unit files `almonium-lexicon-*` in `/etc/systemd/system`, and
+`/home/almonium/lexicon` and `/home/almonium/studio` once the new host has been backed up.

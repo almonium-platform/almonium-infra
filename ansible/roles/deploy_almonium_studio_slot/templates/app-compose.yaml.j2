@@ -104,7 +104,7 @@ services:
       - "{{ app_cfg.media_root }}:/app/media"
       - "{{ app_cfg.model_cache_root }}:/app/models"
 {% if app_cfg.plans is defined %}
-      # the dictionary's status file, written on the host (playbook-setup-lexicon-workspace makes the folder)
+      # the dictionary's status file, written on the host (the role makes the folder for the workspace user)
       - "/home/almonium/lexicon/data/out/status:/app/lexicon-status:ro"
 {% endif %}
     networks:

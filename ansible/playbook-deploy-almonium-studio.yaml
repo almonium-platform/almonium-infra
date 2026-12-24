@@ -54,6 +54,11 @@
     - name: Select deployment configuration
       ansible.builtin.set_fact:
         app_cfg: "{{ studio.deployments[deploy_environment] }}"
+        # the web container alone: asked for (-e studio_standby=true), or this is not the host
+        # whose studio does the work (group_vars, studio_live_host)
+        studio_web_only: >-
+          {{ (studio_standby | default(false) | bool)
+             or (group_names | first) != studio_live_host }}
         deploy_image_reference: >-
           ghcr.io/almonium-platform/almonium-studio@{{ deploy_image_digest }}
 
@@ -208,7 +213,7 @@
         pull: never
       when:
         - app_cfg.plans is defined
-        - not (studio_standby | default(false) | bool)
+        - not (studio_web_only | bool)
 
     # A release never cuts a paid job off. Every earlier plans worker is told to stop: it
     # takes nothing new, finishes what it has and is removed when it exits, however many

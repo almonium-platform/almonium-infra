@@ -17,3 +17,11 @@ app_hosts:
   secundor: ["almonium"]
   almonium_lexicon: ["almonium"]
   almonium_studio: ["almonium", "andromeda"]
+
+# The host whose studio does the work: its workers, its plans worker, and the dictionary's
+# writers and timers beside it. On any other host the studio's playbook starts the web
+# container alone, on that host's own copy of the data, and the workspace playbook installs
+# everything and starts nothing: two hosts working at once would pay for, write and publish
+# the same things twice. The move is switched by changing this one line (README, "Moving the
+# studio to another host").
+studio_live_host: "almonium"
