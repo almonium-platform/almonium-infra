@@ -13,7 +13,7 @@ shared:
     live: "2g"
     sync: "2g"
     plans: "3g"
-    asks: "4g"
+    asks: "6g"
     asks_live: "3g"
     planner: "2g"
     aligner: "2560m"
@@ -23,10 +23,14 @@ shared:
   # 0.2-0.3 GB (a running claude or codex 0.13-0.2 GB), a `worker` process with its language
   # models up to 1.9 GB. All of them full is some 4 GB more than one of each. A model call
   # waits on the provider, so what limits these is memory: about 28 Codex calls at once froze
-  # the host on 1 December 2026, and plans, asks and asks_live together stay at 15.
+  # the host on 1 December 2026 (it had no swap then), and plans, asks and asks_live together
+  # stayed at 15 until the owner asked for more the same day: both Codex accounts had to be
+  # used up before their banked resets expired, and 8 question workers answered 6 calls a
+  # minute. `ask_places` 16 (23 with the others) is some 2.5 GB more, with 10 GB free and
+  # 4 GB of swap. Back to 8 with `memory_limits.asks` 4g if the host is short of memory.
   worker_places: 2
   plan_places: 4
-  ask_places: 8
+  ask_places: 16
   # Readers' words written side by side when several are looked up together: the processes
   # the `asks_live` worker grows to, and the words the studio's lexicon/host/answer-wanted
   # takes at once (it reads LIVE_ASK_PLACES from the running container). The one number for
