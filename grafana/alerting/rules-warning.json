@@ -572,7 +572,7 @@
         "project": "almonium"
       },
       "annotations": {
-        "summary": "RabbitMQ raised a memory, disk or file-descriptor alarm.",
+        "summary": "RabbitMQ on {{ $labels.host }} raised a memory, disk or file-descriptor alarm.",
         "description": "While an alarm is raised RabbitMQ blocks every publisher.",
         "runbook_url": "https://almonium.grafana.net/d/almonium-overview"
       },
@@ -586,7 +586,7 @@
           "datasourceUid": "grafanacloud-prom",
           "model": {
             "refId": "A",
-            "expr": "max(rabbitmq_alarms_memory_used_watermark + rabbitmq_alarms_free_disk_space_watermark + rabbitmq_alarms_file_descriptor_limit)",
+            "expr": "max by (host) (rabbitmq_alarms_memory_used_watermark + rabbitmq_alarms_free_disk_space_watermark + rabbitmq_alarms_file_descriptor_limit)",
             "instant": true,
             "range": false
           }
@@ -758,7 +758,7 @@
         "project": "almonium"
       },
       "annotations": {
-        "summary": "PostgreSQL is using over 80% of max_connections.",
+        "summary": "PostgreSQL on {{ $labels.host }} is using over 80% of max_connections.",
         "description": "New connections will soon be refused for every tenant. See which database holds them on the dashboard's PostgreSQL row; an app bypassing PgBouncer or leaking connections is the usual cause.",
         "runbook_url": "https://almonium.grafana.net/d/almonium-overview"
       },
@@ -772,7 +772,7 @@
           "datasourceUid": "grafanacloud-prom",
           "model": {
             "refId": "A",
-            "expr": "sum(pg_stat_database_numbackends) / max(pg_settings_max_connections)",
+            "expr": "sum by (host) (pg_stat_database_numbackends) / max by (host) (pg_settings_max_connections)",
             "instant": true,
             "range": false
           }
@@ -944,7 +944,7 @@
         "project": "almonium"
       },
       "annotations": {
-        "summary": "Less than 20% memory available on the host.",
+        "summary": "Less than 20% memory available on {{ $labels.host }}.",
         "description": "An early warning before the critical 8% alert. The host froze from overload on 2026-12-01. See Memory by container on the dashboard; a doubled deploy slot or a batch job is the usual cause.",
         "runbook_url": "https://almonium.grafana.net/d/almonium-overview"
       },
@@ -958,7 +958,7 @@
           "datasourceUid": "grafanacloud-prom",
           "model": {
             "refId": "A",
-            "expr": "min(node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)",
+            "expr": "min by (host) (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)",
             "instant": true,
             "range": false
           }
@@ -1006,7 +1006,7 @@
         "project": "almonium"
       },
       "annotations": {
-        "summary": "Processes on the host spent over 20% of the last 5 minutes waiting for memory.",
+        "summary": "Processes on {{ $labels.host }} spent over 20% of the last 5 minutes waiting for memory.",
         "description": "The kernel's memory pressure (PSI): the host is swapping or reclaiming hard even if available memory looks fine. The week to 2026-12-02 peaked at 9%.",
         "runbook_url": "https://almonium.grafana.net/d/almonium-overview"
       },
@@ -1020,7 +1020,7 @@
           "datasourceUid": "grafanacloud-prom",
           "model": {
             "refId": "A",
-            "expr": "max(rate(node_pressure_memory_waiting_seconds_total[5m]))",
+            "expr": "max by (host) (rate(node_pressure_memory_waiting_seconds_total[5m]))",
             "instant": true,
             "range": false
           }
@@ -1068,7 +1068,7 @@
         "project": "almonium"
       },
       "annotations": {
-        "summary": "The nightly database backup has not succeeded for over 26 hours.",
+        "summary": "The nightly database backup on {{ $labels.host }} has not succeeded for over 26 hours.",
         "description": "db-backup.timer runs at about 03:20 UTC. Check `systemctl status db-backup.service` and `journalctl -u db-backup.service` on the host. No data also alerts: the metric file is /var/lib/node-exporter-textfile/db_backup.prom.",
         "runbook_url": "https://almonium.grafana.net/d/almonium-overview"
       },
@@ -1082,7 +1082,7 @@
           "datasourceUid": "grafanacloud-prom",
           "model": {
             "refId": "A",
-            "expr": "(time() - max(db_backup_last_success_timestamp_seconds)) / 3600",
+            "expr": "(time() - max by (host) (db_backup_last_success_timestamp_seconds)) / 3600",
             "instant": true,
             "range": false
           }
@@ -1392,7 +1392,7 @@
           "datasourceUid": "grafanacloud-prom",
           "model": {
             "refId": "A",
-            "expr": "(time() - max(almonium_ai_metrics_written_timestamp_seconds)) / 60",
+            "expr": "(time() - max by (host) (almonium_ai_metrics_written_timestamp_seconds)) / 60",
             "instant": true,
             "range": false
           }

@@ -194,14 +194,14 @@
       "title": "Host telemetry stopped",
       "condition": "C",
       "for": "10m",
-      "noDataState": "Alerting",
+      "noDataState": "OK",
       "execErrState": "KeepLast",
       "labels": {
         "severity": "critical",
         "project": "almonium"
       },
       "annotations": {
-        "summary": "No host metrics for 10 minutes.",
+        "summary": "No host metrics from {{ $labels.host }} for 10 minutes.",
         "description": "Alloy stopped reporting: the host is down, Alloy crashed, or its Grafana Cloud token was revoked. Every other alert is blind until this clears.",
         "runbook_url": "https://almonium.grafana.net/d/almonium-overview"
       },
@@ -215,7 +215,7 @@
           "datasourceUid": "grafanacloud-prom",
           "model": {
             "refId": "A",
-            "expr": "count(up{job=\"integrations/unix\"} == 1) or vector(0)",
+            "expr": "absent(up{job=\"integrations/unix\", host=\"almonium-oci\"}) or absent(up{job=\"integrations/unix\", host=\"andromeda-oci\"})",
             "instant": true,
             "range": false
           }
@@ -240,9 +240,9 @@
             "conditions": [
               {
                 "evaluator": {
-                  "type": "lt",
+                  "type": "gt",
                   "params": [
-                    1
+                    0
                   ]
                 }
               }
@@ -325,7 +325,7 @@
         "project": "almonium"
       },
       "annotations": {
-        "summary": "Less than 15% disk left on the host.",
+        "summary": "Less than 15% disk left on {{ $labels.host }}.",
         "description": "PostgreSQL, RabbitMQ and Docker all write to /. Check `docker system df`, /opt/db/backups and the media paths.",
         "runbook_url": "https://almonium.grafana.net/d/almonium-overview"
       },
@@ -339,7 +339,7 @@
           "datasourceUid": "grafanacloud-prom",
           "model": {
             "refId": "A",
-            "expr": "min(node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"})",
+            "expr": "min by (host) (node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"})",
             "instant": true,
             "range": false
           }
@@ -387,7 +387,7 @@
         "project": "almonium"
       },
       "annotations": {
-        "summary": "Less than 8% memory available on the host.",
+        "summary": "Less than 8% memory available on {{ $labels.host }}.",
         "description": "The 4 GB swap file is filling and the kernel will start killing containers. See Memory by container on the dashboard.",
         "runbook_url": "https://almonium.grafana.net/d/almonium-overview"
       },
@@ -401,7 +401,7 @@
           "datasourceUid": "grafanacloud-prom",
           "model": {
             "refId": "A",
-            "expr": "min(node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)",
+            "expr": "min by (host) (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)",
             "instant": true,
             "range": false
           }
@@ -449,7 +449,7 @@
         "project": "almonium"
       },
       "annotations": {
-        "summary": "PostgreSQL is not answering.",
+        "summary": "PostgreSQL is not answering on {{ $labels.host }}.",
         "description": "Alloy's collector could not log in to PostgreSQL for 3 minutes, so every tenant's database is likely unreachable. Check `docker ps` for the postgres container on the host. If only this alert fires and the apps work, the `monitoring` role's login is broken (Deploy Postgres DB re-creates it).",
         "runbook_url": "https://almonium.grafana.net/d/almonium-overview"
       },
@@ -463,7 +463,7 @@
           "datasourceUid": "grafanacloud-prom",
           "model": {
             "refId": "A",
-            "expr": "max(pg_up) or vector(0)",
+            "expr": "min by (host) (pg_up)",
             "instant": true,
             "range": false
           }

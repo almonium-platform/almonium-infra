@@ -382,11 +382,20 @@ Postgres DB** workflow creates the role; its password is in both the DB vault
 (`monitoring_postgres_password`), with the same value. To rotate it, change
 both, then run both deploy workflows.
 
+Each host runs its own Alloy and sends under its own `host` label
+(`monitoring_host_labels` in `ansible/vars/stacks/monitoring/vars.yaml`: `almonium-oci`,
+`andromeda-oci`; the second since 24 December 2026, some 1,500 series more of the free
+tier's 10k). The rules about a host, its PostgreSQL, its RabbitMQ, its backup and its
+metrics job are evaluated for each host and name it in the mail; "Host telemetry stopped"
+lists the hosts by name, so a new host is added to that rule's query. The dashboard has a
+Host picker for the machine, container, PostgreSQL and RabbitMQ panels. The AI plan metrics
+are read on the studio's live host, the readers' words where the dictionary service is.
+
 The write token (`monitoring_grafana_cloud_token`, scopes `metrics:write` and
 `logs:write` only) lives in `ansible/vars/stacks/monitoring/vault.yaml` under
 the `monitoring` vault id; GitHub Actions has its password as
 `ANSIBLE_VAULT_PASSWORD_MONITORING`. The **Deploy Monitoring** workflow applies
-the stack. Alloy's own UI binds to localhost: `ssh -L 12345:127.0.0.1:12345 oci`.
+the stack on the first host on a push, and on the host named when run by hand. Alloy's own UI binds to localhost: `ssh -L 12345:127.0.0.1:12345 oci`.
 
 ## Reading Studio summary runs
 

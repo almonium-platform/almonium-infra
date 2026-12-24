@@ -36,6 +36,28 @@
             "selected": false
           }
         ]
+      },
+      {
+        "name": "host",
+        "label": "Host",
+        "type": "custom",
+        "query": "almonium-oci,andromeda-oci",
+        "current": {
+          "text": "almonium-oci",
+          "value": "almonium-oci"
+        },
+        "options": [
+          {
+            "text": "almonium-oci",
+            "value": "almonium-oci",
+            "selected": true
+          },
+          {
+            "text": "andromeda-oci",
+            "value": "andromeda-oci",
+            "selected": false
+          }
+        ]
       }
     ]
   },
@@ -371,7 +393,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "min(node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"})",
+          "expr": "min(node_filesystem_avail_bytes{host=\"$host\", mountpoint=\"/\"} / node_filesystem_size_bytes{host=\"$host\", mountpoint=\"/\"})",
           "legendFormat": "",
           "instant": true,
           "range": false
@@ -833,7 +855,7 @@
             "type": "loki",
             "uid": "grafanacloud-logs"
           },
-          "expr": "sum by (app) (count_over_time({host=\"almonium-oci\", env=\"$env\", level=~\"ERROR|CRITICAL|FATAL\"}[5m]))",
+          "expr": "sum by (app) (count_over_time({env=\"$env\", level=~\"ERROR|CRITICAL|FATAL\"}[5m]))",
           "legendFormat": "{{app}}"
         }
       ],
@@ -1364,7 +1386,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max(pg_up) or vector(0)",
+          "expr": "max(pg_up{host=\"$host\"}) or vector(0)",
           "legendFormat": "",
           "instant": true,
           "range": false
@@ -1422,7 +1444,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum(pg_stat_database_numbackends) / max(pg_settings_max_connections)",
+          "expr": "sum(pg_stat_database_numbackends{host=\"$host\"}) / max(pg_settings_max_connections{host=\"$host\"})",
           "legendFormat": "",
           "instant": true,
           "range": false
@@ -1484,7 +1506,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (datname) (pg_stat_database_numbackends{datname!=\"\"})",
+          "expr": "sum by (datname) (pg_stat_database_numbackends{host=\"$host\", datname!=\"\"})",
           "legendFormat": "{{datname}}"
         }
       ],
@@ -1534,7 +1556,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max by (datname) (pg_database_size_bytes)",
+          "expr": "max by (datname) (pg_database_size_bytes{host=\"$host\"})",
           "legendFormat": "{{datname}}"
         }
       ],
@@ -1581,7 +1603,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (datname) (rate(pg_stat_database_xact_commit{datname!=\"\"}[5m]))",
+          "expr": "sum by (datname) (rate(pg_stat_database_xact_commit{host=\"$host\", datname!=\"\"}[5m]))",
           "legendFormat": "{{datname}}"
         }
       ],
@@ -1631,7 +1653,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max by (datname) (pg_stat_activity_max_tx_duration{datname!=\"\"})",
+          "expr": "max by (datname) (pg_stat_activity_max_tx_duration{host=\"$host\", datname!=\"\"})",
           "legendFormat": "{{datname}}"
         }
       ],
@@ -1678,7 +1700,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (datname) (rate(pg_stat_database_blks_hit{datname!=\"\"}[15m])) / clamp_min(sum by (datname) (rate(pg_stat_database_blks_hit{datname!=\"\"}[15m]) + rate(pg_stat_database_blks_read{datname!=\"\"}[15m])), 1e-9)",
+          "expr": "sum by (datname) (rate(pg_stat_database_blks_hit{host=\"$host\", datname!=\"\"}[15m])) / clamp_min(sum by (datname) (rate(pg_stat_database_blks_hit{host=\"$host\", datname!=\"\"}[15m]) + rate(pg_stat_database_blks_read{host=\"$host\", datname!=\"\"}[15m])), 1e-9)",
           "legendFormat": "{{datname}}"
         }
       ],
@@ -1727,7 +1749,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (datname) (increase(pg_stat_database_deadlocks{datname!=\"\"}[5m]))",
+          "expr": "sum by (datname) (increase(pg_stat_database_deadlocks{host=\"$host\", datname!=\"\"}[5m]))",
           "legendFormat": "deadlocks {{datname}}"
         },
         {
@@ -1736,7 +1758,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (datname) (increase(pg_stat_database_xact_rollback{datname!=\"\"}[5m]))",
+          "expr": "sum by (datname) (increase(pg_stat_database_xact_rollback{host=\"$host\", datname!=\"\"}[5m]))",
           "legendFormat": "rollbacks {{datname}}"
         }
       ],
@@ -1796,7 +1818,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))",
+          "expr": "1 - avg(rate(node_cpu_seconds_total{host=\"$host\", mode=\"idle\"}[5m]))",
           "legendFormat": "busy"
         }
       ],
@@ -1848,7 +1870,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "min(node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes)",
+          "expr": "min(node_memory_MemTotal_bytes{host=\"$host\"} - node_memory_MemAvailable_bytes{host=\"$host\"})",
           "legendFormat": "used"
         },
         {
@@ -1857,7 +1879,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "min(node_memory_MemTotal_bytes)",
+          "expr": "min(node_memory_MemTotal_bytes{host=\"$host\"})",
           "legendFormat": "total"
         }
       ],
@@ -1908,7 +1930,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "min(node_filesystem_avail_bytes{mountpoint=\"/\"})",
+          "expr": "min(node_filesystem_avail_bytes{host=\"$host\", mountpoint=\"/\"})",
           "legendFormat": "free"
         }
       ],
@@ -1959,7 +1981,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "rate(node_pressure_cpu_waiting_seconds_total[5m])",
+          "expr": "rate(node_pressure_cpu_waiting_seconds_total{host=\"$host\"}[5m])",
           "legendFormat": "cpu"
         },
         {
@@ -1968,7 +1990,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "rate(node_pressure_memory_waiting_seconds_total[5m])",
+          "expr": "rate(node_pressure_memory_waiting_seconds_total{host=\"$host\"}[5m])",
           "legendFormat": "memory"
         },
         {
@@ -1977,7 +1999,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "rate(node_pressure_io_waiting_seconds_total[5m])",
+          "expr": "rate(node_pressure_io_waiting_seconds_total{host=\"$host\"}[5m])",
           "legendFormat": "io"
         }
       ],
@@ -2041,7 +2063,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "topk(10, sum by (name) (container_memory_working_set_bytes{name!=\"\"}))",
+          "expr": "topk(10, sum by (name) (container_memory_working_set_bytes{host=\"$host\", name!=\"\"}))",
           "legendFormat": "{{name}}"
         }
       ],
@@ -2091,7 +2113,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "topk(10, sum by (name) (rate(container_cpu_usage_seconds_total{name!=\"\"}[5m])))",
+          "expr": "topk(10, sum by (name) (rate(container_cpu_usage_seconds_total{host=\"$host\", name!=\"\"}[5m])))",
           "legendFormat": "{{name}}"
         }
       ],
@@ -2141,7 +2163,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max by (name) (container_start_time_seconds{name!=\"\"}) * 1000 > (time() - 86400) * 1000",
+          "expr": "max by (name) (container_start_time_seconds{host=\"$host\", name!=\"\"}) * 1000 > (time() - 86400) * 1000",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -2209,7 +2231,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (name) (increase(container_oom_events_total{name!=\"\"}[7d])) > 0",
+          "expr": "sum by (name) (increase(container_oom_events_total{host=\"$host\", name!=\"\"}[7d])) > 0",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -2290,7 +2312,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (vhost, queue) (rabbitmq_detailed_queue_messages_ready) > 0",
+          "expr": "sum by (vhost, queue) (rabbitmq_detailed_queue_messages_ready{host=\"$host\"}) > 0",
           "legendFormat": "{{vhost}} {{queue}}"
         }
       ],
@@ -2340,7 +2362,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (vhost, queue) (rabbitmq_detailed_queue_messages_unacked) > 0",
+          "expr": "sum by (vhost, queue) (rabbitmq_detailed_queue_messages_unacked{host=\"$host\"}) > 0",
           "legendFormat": "{{vhost}} {{queue}}"
         }
       ],
@@ -2390,7 +2412,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum(rate(rabbitmq_global_messages_received_total[5m])) * 60",
+          "expr": "sum(rate(rabbitmq_global_messages_received_total{host=\"$host\"}[5m])) * 60",
           "legendFormat": "published"
         },
         {
@@ -2399,7 +2421,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum(rate(rabbitmq_global_messages_delivered_total[5m])) * 60",
+          "expr": "sum(rate(rabbitmq_global_messages_delivered_total{host=\"$host\"}[5m])) * 60",
           "legendFormat": "delivered"
         },
         {
@@ -2408,7 +2430,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum(rate(rabbitmq_global_messages_dead_lettered_rejected_total[5m]) + rate(rabbitmq_global_messages_dead_lettered_expired_total[5m]) + rate(rabbitmq_global_messages_dead_lettered_delivery_limit_total[5m])) * 60",
+          "expr": "sum(rate(rabbitmq_global_messages_dead_lettered_rejected_total{host=\"$host\"}[5m]) + rate(rabbitmq_global_messages_dead_lettered_expired_total{host=\"$host\"}[5m]) + rate(rabbitmq_global_messages_dead_lettered_delivery_limit_total{host=\"$host\"}[5m])) * 60",
           "legendFormat": "dead-lettered"
         }
       ],
@@ -2458,7 +2480,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (vhost, queue) (rabbitmq_detailed_queue_messages_ready{queue=~\".*\\\\.dlq\"}) > 0",
+          "expr": "sum by (vhost, queue) (rabbitmq_detailed_queue_messages_ready{host=\"$host\", queue=~\".*\\\\.dlq\"}) > 0",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -2526,7 +2548,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (vhost, queue) (rabbitmq_detailed_queue_consumers{queue!~\".*\\\\.dlq\"}) < 1",
+          "expr": "sum by (vhost, queue) (rabbitmq_detailed_queue_consumers{host=\"$host\", queue!~\".*\\\\.dlq\"}) < 1",
           "legendFormat": "",
           "instant": true,
           "range": false,
