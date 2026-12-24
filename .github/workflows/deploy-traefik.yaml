@@ -25,11 +25,11 @@ jobs:
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1
         with:
           # almonium's address is a secret of this repository; andromeda's is the one the
-          # inventory names (ansible/inventory/hosts.ini), with the fingerprint of its host key.
+          # inventory names (ansible/inventory/hosts.ini), with the fingerprint of its ECDSA host key, the kind this action asks for.
           host: ${{ inputs.host == 'andromeda' && '130.61.85.26' || secrets.CLOUD_HOST }}
           username: ${{ inputs.host == 'andromeda' && 'almonium' || secrets.CLOUD_USERNAME }}
           key: ${{ secrets.CLOUD_KEY }}
-          fingerprint: ${{ inputs.host == 'andromeda' && 'SHA256:HXAvqJW+TE5ve0kvKKOWVxoYdeeNa3DpqKMx5M6DNDw' || secrets.CLOUD_HOST_FINGERPRINT }}
+          fingerprint: ${{ inputs.host == 'andromeda' && 'SHA256:x9ZiVbrByooRJEUkO2mIUcFeBsaWtU3c+x7nG98Sx0s' || secrets.CLOUD_HOST_FINGERPRINT }}
           script: |
             set -euo pipefail
 
