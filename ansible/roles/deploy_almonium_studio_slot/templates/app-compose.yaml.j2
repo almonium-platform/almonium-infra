@@ -6,8 +6,11 @@ x-studio-environment: &studio-environment
   CSRF_TRUSTED_ORIGINS: {{ hostnames | map('regex_replace', '^', 'https://') | join(',') | to_json }}
   SECURE_SSL_REDIRECT: "true"
   DATABASE_URL: {{ ('postgresql://' ~ app_cfg.db.username ~ ':' ~ (almonium_env.studio.db.password | urlencode) ~ '@' ~ platform.db.host ~ ':' ~ platform.db.port ~ '/' ~ app_cfg.db.name) | to_json }}
-  # The dictionary's lexicon schema, through a role that may only read it.
-  LEXICON_DATABASE_URL: {{ ('postgresql://' ~ app_cfg.lexicon_db.username ~ ':' ~ (almonium_env.studio.lexicon_db.password | urlencode) ~ '@' ~ platform.db.host ~ ':' ~ platform.db.port ~ '/' ~ app_cfg.lexicon_db.name) | to_json }}
+  # The dictionary is asked for senses at its own address, with the key that cannot publish
+  # (studio catalog/sense_candidates.py). Until 24 December 2026 the studio read the
+  # dictionary's database through a read-only role, which tied it to the dictionary's host.
+  LEXICON_URL: {{ ('https://' ~ lexicon_app.hostname ~ lexicon_app.context_path) | to_json }}
+  LEXICON_SECRET: {{ almonium_shared.lexicon.asker_secret | to_json }}
   CELERY_BROKER_URL: {{ ('amqp://' ~ app_cfg.rabbitmq.username ~ ':' ~ (almonium_env.studio.rabbitmq.password | urlencode) ~ '@' ~ platform.rabbitmq.host ~ ':' ~ platform.rabbitmq.port ~ '/' ~ (app_cfg.rabbitmq.vhost | urlencode)) | to_json }}
   MEDIA_ROOT: "/app/media"
   NLP_EMBEDDING_MODEL: {{ studio.shared.embedding_model | to_json }}
@@ -217,7 +220,7 @@ services:
     image: "{{ deploy_image_reference }}"
     container_name: "almonium_studio_plans_{{ deploy_environment }}_{{ plans_release }}"
     profiles: ["plans"]
-    user: {{ app_cfg.plans.user | to_json }}
+    user: {{ plans_user | to_json }}
     command:
       - celery
       - -A
@@ -262,7 +265,7 @@ services:
   asks:
     image: "{{ deploy_image_reference }}"
     container_name: "almonium_studio_asks_{{ deploy_environment }}_{{ deploy_slot }}"
-    user: {{ app_cfg.plans.user | to_json }}
+    user: {{ plans_user | to_json }}
     command:
       - celery
       - -A
@@ -294,7 +297,7 @@ services:
   asks_live:
     image: "{{ deploy_image_reference }}"
     container_name: "almonium_studio_asks_live_{{ deploy_environment }}_{{ deploy_slot }}"
-    user: {{ app_cfg.plans.user | to_json }}
+    user: {{ plans_user | to_json }}
     command:
       - celery
       - -A
@@ -321,7 +324,7 @@ services:
   planner:
     image: "{{ deploy_image_reference }}"
     container_name: "almonium_studio_planner_{{ deploy_environment }}_{{ deploy_slot }}"
-    user: {{ app_cfg.plans.user | to_json }}
+    user: {{ plans_user | to_json }}
     command:
       - sh
       - -c

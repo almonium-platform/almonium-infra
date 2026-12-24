@@ -1,5 +1,6 @@
 - name: Deploy Almonium Studio application
-  hosts: almonium
+  # the first host unless another group of the inventory is named: -e target_host=andromeda
+  hosts: "{{ target_host | default('almonium') }}"
   gather_facts: false
 
   vars:
@@ -11,6 +12,12 @@
       ansible.builtin.include_vars:
         name: studio
         file: "{{ playbook_dir }}/vars/apps/studio/vars.yaml"
+
+    # where the dictionary answers; the studio asks it over HTTPS
+    - name: Load the dictionary's app vars
+      ansible.builtin.include_vars:
+        name: lexicon_app
+        file: "{{ playbook_dir }}/vars/apps/lexicon/vars.yaml"
 
     - name: Load Almonium shared secrets
       ansible.builtin.include_vars:
@@ -35,7 +42,7 @@
           - deploy_environment in ["prod", "staging"]
           - (deploy_image_digest | default('')) is match('^sha256:[0-9a-f]{64}$')
           - almonium_env.studio.db.password | string | length > 0
-          - almonium_env.studio.lexicon_db.password | string | length > 0
+          - almonium_shared.lexicon.asker_secret | string | length >= 32
           - almonium_env.studio.rabbitmq.password | string | length > 0
           - almonium_env.studio.django.secret_key | string | length >= 32
           - almonium_env.studio.django.admin_username | string | length > 0
@@ -60,6 +67,18 @@
     - name: Name this release
       ansible.builtin.set_fact:
         plans_release: "r{{ now(utc=true).strftime('%Y%m%d%H%M%S') }}"
+
+    - name: Find the number of the account that owns the plan sign-ins
+      ansible.builtin.command: "id -u {{ app_cfg.plans.owner }}"
+      register: plans_owner_id
+      changed_when: false
+      check_mode: false
+      when: app_cfg.plans is defined
+
+    - name: Name the user the plan containers run as
+      ansible.builtin.set_fact:
+        plans_user: "{{ plans_owner_id.stdout | trim }}:{{ app_cfg.plans.group }}"
+      when: app_cfg.plans is defined
 
     - name: Read next deployment slot
       ansible.builtin.slurp:
@@ -131,20 +150,33 @@
             route_slot: "{{ deploy_slot }}"
           become: true
 
+        # Asked on the host itself, through its own Traefik and under the public name, with the
+        # certificate checked. It says what a deploy decides: that Traefik now sends the name to
+        # the new slot. Where the name points in DNS is not a deploy's doing, and while the
+        # studio is being moved to another host it still points at the old one.
         - name: Verify routed HTTPS health
-          ansible.builtin.uri:
-            url: "https://{{ app_cfg.hostname }}/healthz/"
-            method: GET
-            return_content: true
-            validate_certs: true
+          ansible.builtin.command:
+            argv:
+              - curl
+              - --silent
+              - --show-error
+              - --fail
+              - --max-time
+              - "10"
+              - --resolve
+              - "{{ app_cfg.hostname }}:443:127.0.0.1"
+              - --dump-header
+              - "-"
+              - "https://{{ app_cfg.hostname }}/healthz/"
           register: routed_health_check
+          changed_when: false
           until:
-            - routed_health_check.status == 200
-            - routed_health_check.content == "ok"
-            - routed_health_check.x_almonium_deploy_slot | default('') == deploy_slot
-          retries: 20
+            - routed_health_check.rc == 0
+            - "('x-almonium-deploy-slot: ' ~ deploy_slot) in (routed_health_check.stdout | lower)"
+            - "(routed_health_check.stdout_lines | last | default('')) == 'ok'"
+          # a host's first certificate takes a minute or two to be issued
+          retries: 40
           delay: 3
-          delegate_to: localhost
 
       rescue:
         - name: Restore previous route
@@ -174,7 +206,9 @@
         services: ["plans"]
         state: present
         pull: never
-      when: app_cfg.plans is defined
+      when:
+        - app_cfg.plans is defined
+        - not (studio_standby | default(false) | bool)
 
     # A release never cuts a paid job off. Every earlier plans worker is told to stop: it
     # takes nothing new, finishes what it has and is removed when it exits, however many

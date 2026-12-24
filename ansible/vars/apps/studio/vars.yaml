@@ -82,8 +82,11 @@ deployments:
     # own paths. `plan_places` jobs at a time, each making one call at a time: on 2026-12-01
     # about 28 Codex calls at once froze this host. Staging has none of this.
     plans:
-      # the host account that owns the sign-ins, with the image's group so media can be read
-      user: "1002:10001"
+      # the host account that owns the sign-ins, with the image's group so media can be read.
+      # The playbook asks the host for the account's number: it is 1002 on almonium and 1003
+      # on andromeda.
+      owner: "almonium"
+      group: "10001"
       home: "/home/almonium/.local/share/almonium-factory-pilot"
       claude_bin_dir: "/home/almonium/.local/bin"
       claude_install_dir: "/home/almonium/.local/share/claude"
@@ -101,11 +104,6 @@ deployments:
     db:
       name: "almonium_studio"
       username: "almonium_studio_prod"
-    # The dictionary's database, read through the reader role the DB stack
-    # creates (postgres_reader_grants); only its lexicon schema.
-    lexicon_db:
-      name: "almonium_lexicon"
-      username: "almonium_studio_lexicon_prod"
     rabbitmq:
       username: "almonium_studio_prod"
       vhost: "/almonium_studio_prod"

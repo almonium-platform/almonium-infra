@@ -81,10 +81,14 @@
 
 # The plans worker is not one of these: each release starts its own once the new slot answers
 # (playbook: "Start this release's plans worker"), and the profile keeps it out of this project.
+# With -e studio_standby=true only the web container is started: no worker takes a job, no
+# planner starts a book, nothing is published. It is how a copy of the studio is looked at on
+# a host that is not serving yet (a move's rehearsal); a deploy without it starts the rest.
 - name: Start web and worker services
   community.docker.docker_compose_v2:
     project_src: "/home/almonium/deploy_slots/{{ docker_compose_project_name }}/{{ deploy_slot }}"
     project_name: "{{ docker_compose_project_name }}_{{ deploy_slot }}"
+    services: "{{ ['app'] if (studio_standby | default(false) | bool) else omit }}"
     state: present
     remove_orphans: true
     pull: never

@@ -249,16 +249,15 @@ backend reaches it through the S3 API with the `almonium-audio-backend` token,
 whose key pair sits under `audio.s3` in the shared Almonium vault; the endpoint
 and bucket name are plain values in `ansible/vars/apps/almonium/vars.yaml`.
 
-The studio also reads the dictionary to resolve lexeme and sense ids,
-straight from its database: a read-only PostgreSQL role
-(`almonium_studio_lexicon_<environment>`) that can connect to `almonium_lexicon`
-and select from its `lexicon` schema and nothing else. The DB stack declares it
-under `postgres_reader_grants` in `ansible/vars/stacks/db/vars.yaml` and creates
-the role, the schema and its grants; the password is `postgres_reader_passwords`
-in the DB vault and `books.lexicon_db.password` in the environment's Almonium
-vault. Adding or rotating one is therefore a vault edit followed by the
-**Deploy Postgres DB** workflow, then a Books deployment to pick up
-`LEXICON_DATABASE_URL`.
+The studio also asks the dictionary to resolve lexeme and sense ids. Since
+24 December 2026 it asks the dictionary service over HTTPS (`LEXICON_URL`, with
+`lexicon.asker_secret` of the shared Almonium vault as `LEXICON_SECRET`: the key that
+cannot publish), so the studio and the dictionary need not share a host. Before
+that it read the dictionary's database through a read-only PostgreSQL role
+(`almonium_studio_lexicon_prod`, `postgres_reader_grants` in
+`ansible/vars/stacks/db/vars.yaml`). The DB stack still creates that role; remove
+the grant, its DB-vault password and `studio.lexicon_db.password` of the prod
+vault once the studio has run without it for a while.
 
 ## The dictionary service
 
@@ -311,16 +310,8 @@ Production's processor tells staging's backend of every publication,
 withdrawal and cover decision (`deployments.prod.api_mirror_urls` in
 `ansible/vars/apps/studio/vars.yaml`), so both show one library.
 
-The studio also reads the backend's `lexicon` schema
-to resolve lexeme and sense ids, through a read-only PostgreSQL
-role (`almonium_studio_lexicon_<environment>`) that can connect to the backend
-database and select from that one schema and nothing else. The DB stack
-declares it under `postgres_reader_grants` in `ansible/vars/stacks/db/vars.yaml`
-and creates the role, the schema and its grants; the password is
-`postgres_reader_passwords` in the DB vault and `books.lexicon_db.password` in
-each environment's Almonium vault. Adding or rotating one is therefore a vault
-edit followed by the **Deploy Postgres DB** workflow, then a Books deployment to
-pick up `LEXICON_DATABASE_URL`.
+The studio resolves lexeme and sense ids by asking the dictionary service over
+HTTPS (see "Storage" above); it has no login to the dictionary's database.
 
 ## Monitoring
 
@@ -608,6 +599,23 @@ ansible-playbook -i inventory/hosts.ini playbook-deploy-rabbitmq.yaml -e target_
 
 The DB playbook creates the host's restic repository when the bucket has none under its
 prefix. Andromeda was set up this way on 24 December 2026, for the studio.
+
+The studio's playbook takes the host the same way, and a second switch for a host that is
+not serving yet:
+
+```bash
+ansible-playbook -i inventory/hosts.ini playbook-deploy-almonium-studio.yaml \
+  -e target_host=andromeda -e studio_standby=true \
+  -e deploy_environment=prod -e deploy_image_digest=sha256:<digest> \
+  -e deploy_gh_actor=<user> -e deploy_gh_token=<token that can read packages> \
+  --vault-id almonium_shared@<file> --vault-id almonium_prod@<file>
+```
+
+`studio_standby=true` starts the web container alone: no worker takes a job, no planner
+starts a book, nothing is published. The deploy checks the new slot on the host itself,
+through the host's Traefik and under the public name with the certificate checked, so it
+passes while DNS still points at the other host. The account the plan containers run as is
+looked up on the host (`deployments.prod.plans.owner`), not written as a number.
 
 ## Moving to a new server
 
