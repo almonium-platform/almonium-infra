@@ -50,16 +50,39 @@
     append: true
     state: present
 
+# The deployments run as this user and take root for single steps (a route file, a unit, a
+# backup script) without a password: the pipelines have none to give. On the first host this
+# was set by hand.
+- name: Let the server user take root without a password
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/60-almonium-{{ bootstrap_user }}"
+    content: "{{ bootstrap_user }} ALL=(ALL) NOPASSWD:ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: "visudo -cf %s"
+
+# The play runs as root, so the facts name root's home; the keys to copy are those of the
+# account the play logged in with. (Found on the first run against an empty host,
+# 24 December 2026: the task looked in /root and failed.)
+- name: Find the provisioning user's home
+  ansible.builtin.command: sh -c 'echo "$HOME"'
+  register: bootstrap_provisioning_home
+  become: false
+  changed_when: false
+  check_mode: false
+  when: bootstrap_copy_authorized_keys | bool
+
 - name: Check provisioning user's authorized keys
   ansible.builtin.stat:
-    path: "{{ ansible_env.HOME }}/.ssh/authorized_keys"
+    path: "{{ bootstrap_provisioning_home.stdout }}/.ssh/authorized_keys"
   register: bootstrap_source_authorized_keys
   become: false
   when: bootstrap_copy_authorized_keys | bool
 
 - name: Read provisioning user's authorized keys
   ansible.builtin.slurp:
-    src: "{{ ansible_env.HOME }}/.ssh/authorized_keys"
+    src: "{{ bootstrap_provisioning_home.stdout }}/.ssh/authorized_keys"
   register: bootstrap_authorized_keys
   become: false
   no_log: true
@@ -92,6 +115,26 @@
     internal: false
     state: present
   loop: "{{ bootstrap_docker_networks }}"
+
+- name: Open the web ports in the host firewall
+  ansible.builtin.shell: |
+    set -eu
+    changed=0
+    for port in {{ bootstrap_open_tcp_ports | join(' ') }}; do
+      iptables -C INPUT -p tcp -m state --state NEW -m tcp --dport "$port" -j ACCEPT 2>/dev/null && continue
+      reject=$(iptables -L INPUT --line-numbers -n | awk '$2 == "REJECT" {print $1; exit}')
+      [ -n "$reject" ] || continue
+      iptables -I INPUT "$reject" -p tcp -m state --state NEW -m tcp --dport "$port" -j ACCEPT
+      changed=1
+    done
+    if [ "$changed" = 1 ] && command -v netfilter-persistent >/dev/null; then
+      netfilter-persistent save
+    fi
+    echo "changed=$changed"
+  args:
+    executable: /bin/bash
+  register: bootstrap_firewall
+  changed_when: "'changed=1' in bootstrap_firewall.stdout"
 
 - name: Install the keep-newest-images script
   ansible.builtin.template:

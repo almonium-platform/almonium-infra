@@ -27,3 +27,9 @@ bootstrap_swapfile_path: /swapfile
 bootstrap_swapfile_size_mb: 4096
 bootstrap_swappiness: 10
 bootstrap_journal_max_use: 500M
+# Oracle's Ubuntu images reject everything but SSH in the host's own firewall, whatever the
+# cloud's network rules allow. These are opened ahead of that rule; a host without it is left
+# as it is.
+bootstrap_open_tcp_ports:
+  - 80
+  - 443

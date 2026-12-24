@@ -1,6 +1,7 @@
 ---
 - name: Bootstrap an Almonium host
-  hosts: almonium
+  # the first host unless another group of the inventory is named: -e target_host=andromeda
+  hosts: "{{ target_host | default('almonium') }}"
   become: true
   roles:
     - bootstrap_host

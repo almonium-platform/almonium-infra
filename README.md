@@ -562,13 +562,22 @@ that can SSH to the fresh host with a sudo-capable provisioning account:
 cd ansible
 ansible-galaxy collection install -r requirements.yaml
 ansible-playbook -i inventory/hosts.ini playbook-bootstrap-host.yaml \
-  --limit almonium -e ansible_user=<provisioning-user> --become
+  -e target_host=<inventory group> -e ansible_user=<provisioning-user> --become
 ```
 
+`target_host` is the inventory group of the host (`almonium` when left out). The
+inventory names the `almonium` user for every host, because every later playbook logs
+in as it; the bootstrap is the one run that logs in as somebody else.
+
 It installs Docker (including Compose) and Git, creates the `almonium` user,
-adds it to the `docker` group, copies the provisioning user's authorized SSH
-keys by default, creates the required state directories, and creates
-`proxy-net`, `db-net`, and `broker-net`. Set
+adds it to the `docker` group, lets it take root without a password (the
+pipelines have none to give), copies the provisioning user's authorized SSH
+keys by default, creates the required state directories, creates
+`proxy-net`, `db-net`, and `broker-net`, opens ports 80 and 443 in the host's
+own firewall where the image rejects them (Oracle's Ubuntu does), and sets up
+the swap file, the journal limit and the daily image clean-up. A second run
+changes nothing. It was run against an empty host for the first time on
+24 December 2026 (andromeda). Set
 `-e bootstrap_copy_authorized_keys=false` when the `almonium` user's SSH keys
 are managed separately.
 
