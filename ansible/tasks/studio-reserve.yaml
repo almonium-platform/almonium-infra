@@ -1,0 +1,142 @@
+# The reserve: question workers on a host that is not the studio's (group_vars,
+# studio_reserve_hosts). Included by playbook-deploy-almonium-studio.yaml while it runs for
+# the live host, once for each reserve host (`reserve_group`); everything on the reserve host
+# is done by delegation, so the release's own --limit stays the live host.
+#
+# What it sets up, each step safe to repeat:
+#   1. a key on the reserve host that the live host accepts for two forwarded ports only;
+#   2. a tunnel kept open by systemd: the live queue and database on the reserve's loopback;
+#   3. one container of the release's image that takes the `asks` queue through it.
+# With studio.shared.reserve.ask_places at 0 the container is removed and the tunnel stays.
+- name: Name the reserve host and the live host
+  ansible.builtin.set_fact:
+    reserve_host: "{{ groups[reserve_group] | first }}"
+    live_address: "{{ inventory_hostname }}"
+    live_user: "{{ ansible_user | default('almonium') }}"
+    reserve_project_dir: "/home/almonium/deploy_slots/almonium-studio_{{ deploy_environment }}/reserve"
+    reserve_places: "{{ studio.shared.reserve.ask_places | int }}"
+
+- name: Make the reserve's key, if it has none
+  ansible.builtin.command:
+    argv:
+      - ssh-keygen
+      - -q
+      - -t
+      - ed25519
+      - -N
+      - ""
+      - -C
+      - "studio reserve on {{ reserve_group }}"
+      - -f
+      - /home/almonium/.ssh/studio_reserve_key
+    creates: /home/almonium/.ssh/studio_reserve_key
+  delegate_to: "{{ reserve_host }}"
+
+- name: Read the reserve's public key
+  ansible.builtin.slurp:
+    src: /home/almonium/.ssh/studio_reserve_key.pub
+  register: reserve_public_key
+  delegate_to: "{{ reserve_host }}"
+
+# On the live host. The key may forward to the queue and to PgBouncer and do nothing else:
+# no shell, no command, no other port, and only from the reserve host's address.
+- name: Let the reserve's key open the live queue and database, and nothing else
+  ansible.posix.authorized_key:
+    user: almonium
+    key: "{{ reserve_public_key.content | b64decode | trim }}"
+    key_options: >-
+      restrict,port-forwarding,permitopen="127.0.0.1:{{ platform.rabbitmq.port }}",permitopen="127.0.0.1:{{ platform.db.port }}",from="{{ reserve_host }}"
+    state: present
+
+- name: Know the live host's key on the reserve
+  ansible.builtin.known_hosts:
+    path: /home/almonium/.ssh/known_hosts
+    name: "{{ live_address }}"
+    key: "{{ live_address }} {{ ssh_host_keys[group_names | first] }}"
+  delegate_to: "{{ reserve_host }}"
+
+- name: Install the tunnel's unit
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/roles/deploy_almonium_studio_slot/templates/reserve-tunnel.service.j2"
+    dest: /etc/systemd/system/almonium-studio-reserve-tunnel.service
+    mode: "0644"
+  become: true
+  register: reserve_tunnel_unit
+  delegate_to: "{{ reserve_host }}"
+
+- name: Keep the tunnel open
+  ansible.builtin.systemd:
+    name: almonium-studio-reserve-tunnel.service
+    daemon_reload: "{{ reserve_tunnel_unit.changed }}"
+    enabled: true
+    state: "{{ 'restarted' if reserve_tunnel_unit.changed else 'started' }}"
+  become: true
+  delegate_to: "{{ reserve_host }}"
+
+- name: Wait for the live queue and database to answer through the tunnel
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ item }}"
+    timeout: 60
+  loop:
+    - "{{ studio.shared.reserve.broker_port }}"
+    - "{{ studio.shared.reserve.db_port }}"
+  delegate_to: "{{ reserve_host }}"
+
+- name: Find the number of the account that owns the plan sign-ins on the reserve
+  ansible.builtin.command: "id -u {{ app_cfg.plans.owner }}"
+  register: reserve_owner_id
+  changed_when: false
+  check_mode: false
+  delegate_to: "{{ reserve_host }}"
+
+- name: Ensure the reserve's Compose folder exists
+  ansible.builtin.file:
+    path: "{{ reserve_project_dir }}"
+    state: directory
+    mode: "0755"
+  become: true
+  delegate_to: "{{ reserve_host }}"
+
+- name: Render the reserve's Compose file
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/roles/deploy_almonium_studio_slot/templates/app-compose.yaml.j2"
+    dest: "{{ reserve_project_dir }}/docker-compose.yaml"
+    owner: almonium
+    group: almonium
+    mode: "0600"
+  vars:
+    studio_reserve_render: true
+    plans_user: "{{ reserve_owner_id.stdout | trim }}:{{ app_cfg.plans.group }}"
+  become: true
+  delegate_to: "{{ reserve_host }}"
+
+- name: Log the reserve in to GitHub Container Registry
+  community.docker.docker_login:
+    registry: ghcr.io
+    username: "{{ deploy_gh_actor }}"
+    password: "{{ deploy_gh_token }}"
+  when: reserve_places | int > 0
+  delegate_to: "{{ reserve_host }}"
+
+- name: Pull the release's image on the reserve
+  community.docker.docker_image:
+    name: "{{ deploy_image_reference }}"
+    source: pull
+  register: reserve_pull
+  retries: 3
+  delay: 10
+  until: reserve_pull is succeeded
+  when: reserve_places | int > 0
+  delegate_to: "{{ reserve_host }}"
+
+# A changed image or number of places replaces the container, which first finishes the
+# questions in hand (five minutes at most); nothing else restarts it.
+- name: Run the reserve's question workers, or remove them when it has no places
+  community.docker.docker_compose_v2:
+    project_src: "{{ reserve_project_dir }}"
+    project_name: "almonium-studio_{{ deploy_environment }}_reserve"
+    services: ["asks_reserve"]
+    state: "{{ 'present' if (reserve_places | int > 0) else 'absent' }}"
+    pull: never
+  delegate_to: "{{ reserve_host }}"

@@ -1,3 +1,8 @@
+{# On a reserve host (tasks/studio-reserve.yaml) this file holds one container, which reaches
+   the live studio's database and queue through a tunnel on the host's own loopback. #}
+{% set reserve = studio_reserve_render | default(false) %}
+{% set db_at = ('127.0.0.1:' ~ studio.shared.reserve.db_port) if reserve else (platform.db.host ~ ':' ~ platform.db.port) %}
+{% set broker_at = ('127.0.0.1:' ~ studio.shared.reserve.broker_port) if reserve else (platform.rabbitmq.host ~ ':' ~ platform.rabbitmq.port) %}
 x-studio-environment: &studio-environment
   DEBUG: "false"
   SECRET_KEY: {{ almonium_env.studio.django.secret_key | to_json }}
@@ -5,13 +10,13 @@ x-studio-environment: &studio-environment
   ALLOWED_HOSTS: {{ hostnames | join(',') | to_json }}
   CSRF_TRUSTED_ORIGINS: {{ hostnames | map('regex_replace', '^', 'https://') | join(',') | to_json }}
   SECURE_SSL_REDIRECT: "true"
-  DATABASE_URL: {{ ('postgresql://' ~ app_cfg.db.username ~ ':' ~ (almonium_env.studio.db.password | urlencode) ~ '@' ~ platform.db.host ~ ':' ~ platform.db.port ~ '/' ~ app_cfg.db.name) | to_json }}
+  DATABASE_URL: {{ ('postgresql://' ~ app_cfg.db.username ~ ':' ~ (almonium_env.studio.db.password | urlencode) ~ '@' ~ db_at ~ '/' ~ app_cfg.db.name) | to_json }}
   # The dictionary is asked for senses at its own address, with the key that cannot publish
   # (studio catalog/sense_candidates.py). Until 24 December 2026 the studio read the
   # dictionary's database through a read-only role, which tied it to the dictionary's host.
   LEXICON_URL: {{ ('https://' ~ lexicon_app.hostname ~ lexicon_app.context_path) | to_json }}
   LEXICON_SECRET: {{ almonium_shared.lexicon.asker_secret | to_json }}
-  CELERY_BROKER_URL: {{ ('amqp://' ~ app_cfg.rabbitmq.username ~ ':' ~ (almonium_env.studio.rabbitmq.password | urlencode) ~ '@' ~ platform.rabbitmq.host ~ ':' ~ platform.rabbitmq.port ~ '/' ~ (app_cfg.rabbitmq.vhost | urlencode)) | to_json }}
+  CELERY_BROKER_URL: {{ ('amqp://' ~ app_cfg.rabbitmq.username ~ ':' ~ (almonium_env.studio.rabbitmq.password | urlencode) ~ '@' ~ broker_at ~ '/' ~ (app_cfg.rabbitmq.vhost | urlencode)) | to_json }}
   MEDIA_ROOT: "/app/media"
   NLP_EMBEDDING_MODEL: {{ studio.shared.embedding_model | to_json }}
   HF_HOME: "/app/models"
@@ -94,6 +99,44 @@ x-studio-environment: &studio-environment
   DJANGO_SUPERUSER_PASSWORD: {{ almonium_env.studio.django.admin_password | to_json }}
 
 services:
+{% if reserve %}
+  # The reserve's question workers: the live studio's `asks` queue, answered with this host's
+  # own sign-ins. No book job, no planner, no web: it starts nothing and publishes nothing,
+  # and the three switches below are off whatever the live studio has. It shares the host's
+  # network to reach the tunnel on 127.0.0.1. Told to stop, it finishes the questions in hand.
+  asks_reserve:
+    image: "{{ deploy_image_reference }}"
+    container_name: "almonium_studio_asks_reserve_{{ deploy_environment }}"
+    user: {{ plans_user | to_json }}
+    command:
+      - celery
+      - -A
+      - almonium_studio.config
+      - worker
+      - --loglevel=INFO
+      - "--autoscale={{ studio.shared.reserve.ask_places }},1"
+      - --prefetch-multiplier=1
+      - --queues=asks
+      - "--hostname=asks-reserve@%h"
+    stop_grace_period: 5m
+    environment:
+      <<: *studio-environment
+      HOME: {{ (app_cfg.plans.home ~ '/home') | to_json }}
+      CODEX_HOME: {{ (app_cfg.plans.home ~ '/codex-home') | to_json }}
+      CLAUDE_CONFIG_DIR: {{ (app_cfg.plans.home ~ '/claude-almo') | to_json }}
+      DISABLE_AUTOUPDATER: "1"
+      FACTORY_ENABLED: "false"
+      BOOK_EXAMPLES_AUTO: "false"
+      BOOK_SUMMARIES_AUTO: "false"
+    volumes:
+      - "{{ app_cfg.plans.home }}:{{ app_cfg.plans.home }}"
+      - "{{ app_cfg.plans.claude_bin_dir }}:{{ app_cfg.plans.claude_bin_dir }}:ro"
+      - "{{ app_cfg.plans.claude_install_dir }}:{{ app_cfg.plans.claude_install_dir }}:ro"
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: {{ studio.shared.reserve.memory_limit | to_json }}
+    cpu_shares: {{ studio.shared.reserve.cpu_shares }}
+{% else %}
   app:
     image: "{{ deploy_image_reference }}"
     container_name: "almonium_studio_{{ deploy_environment }}_{{ deploy_slot }}"
@@ -379,3 +422,4 @@ networks:
     external: true
   db-net:
     external: true
+{% endif %}

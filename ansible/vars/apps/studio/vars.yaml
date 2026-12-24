@@ -64,6 +64,21 @@ shared:
   # memory_limits.asks_live. The worker takes a new number at the next studio deploy, the
   # program when "Set Up Lexicon Workspace" restarts it.
   live_ask_places: 3
+  # The reserve (group_vars, studio_reserve_hosts): question workers on a host that is not
+  # the studio's, for the live studio's `asks` queue. `ask_places` is how many answer at once
+  # there; 0 stops and removes the container at the next release or reserve-only run (the
+  # studio's "Prod Pipeline", reserve_only). 16 at the owner's word on 24 December 2026, on a
+  # host whose other work then took about one of its four cores. A place is 0.14 GB. The
+  # container gets a quarter of the others' share of a busy processor, so the site, the
+  # backend and the dictionary go first. The two ports are where the tunnel to the live host
+  # listens on the reserve host's own loopback (its own PgBouncer and RabbitMQ have the usual
+  # ones).
+  reserve:
+    ask_places: 16
+    memory_limit: "4g"
+    cpu_shares: 256
+    db_port: "56432"
+    broker_port: "56720"
 
 deployments:
   prod:

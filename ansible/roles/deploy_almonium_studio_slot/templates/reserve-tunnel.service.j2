@@ -1,0 +1,22 @@
+# The live studio's queue and database as this host reaches them: through SSH, on this
+# host's own loopback only (almonium-infra, ansible/tasks/studio-reserve.yaml). The key opens
+# those two ports on the live host and nothing else.
+[Unit]
+Description=Almonium studio reserve: tunnel to the live studio's queue and database
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=almonium
+ExecStart=/usr/bin/ssh -N \
+  -o BatchMode=yes -o IdentitiesOnly=yes -o ExitOnForwardFailure=yes \
+  -o ServerAliveInterval=20 -o ServerAliveCountMax=3 \
+  -i /home/almonium/.ssh/studio_reserve_key \
+  -L 127.0.0.1:{{ studio.shared.reserve.broker_port }}:127.0.0.1:{{ platform.rabbitmq.port }} \
+  -L 127.0.0.1:{{ studio.shared.reserve.db_port }}:127.0.0.1:{{ platform.db.port }} \
+  {{ live_user }}@{{ live_address }}
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -63,6 +63,23 @@
           ghcr.io/almonium-platform/almonium-studio@{{ deploy_image_digest }}
 
   tasks:
+    # The reserve (group_vars, studio_reserve_hosts) lends its processors to the live studio.
+    # -e studio_reserve_only=true brings it to this image and number of places and touches
+    # nothing of the live studio: no slot, no restart.
+    - name: Bring only the reserve to this image
+      ansible.builtin.include_tasks: tasks/studio-reserve.yaml
+      loop: "{{ studio_reserve_hosts | default([]) | difference([studio_live_host]) }}"
+      loop_control:
+        loop_var: reserve_group
+      when:
+        - studio_reserve_only | default(false) | bool
+        - (group_names | first) == studio_live_host
+        - app_cfg.plans is defined
+
+    - name: Stop here when only the reserve was asked for
+      ansible.builtin.meta: end_play
+      when: studio_reserve_only | default(false) | bool
+
     - name: Set deployment paths
       ansible.builtin.set_fact:
         color_file_path: "{{ infra_root }}/.next_color_studio_{{ deploy_environment }}"
@@ -318,6 +335,26 @@
         name: "almonium_studio_sync_{{ deploy_environment }}_{{ previous_slot }}"
         state: absent
       when: previous_slot != deploy_slot
+
+    # After the live studio is on the new image, so that the reserve's workers and the live
+    # ones run the same code. A reserve that cannot be reached or brought up does not fail
+    # the release: its questions simply stay with the live host's own workers.
+    - name: Bring the reserve to this release
+      when:
+        - not (studio_web_only | bool)
+        - app_cfg.plans is defined
+      block:
+        - name: Set up the reserve hosts
+          ansible.builtin.include_tasks: tasks/studio-reserve.yaml
+          loop: "{{ studio_reserve_hosts | default([]) | difference([studio_live_host]) }}"
+          loop_control:
+            loop_var: reserve_group
+      rescue:
+        - name: Say that the reserve was not brought up
+          ansible.builtin.debug:
+            msg: >-
+              The reserve was not brought to this release ({{ ansible_failed_task.name | default('?') }}):
+              {{ ansible_failed_result.msg | default('no message') }}. The live studio is released.
 
     - name: Record next deployment slot
       ansible.builtin.copy:

@@ -26,3 +26,17 @@ app_hosts:
 # the same things twice. The move is switched by changing this one line (README, "Moving the
 # studio to another host").
 studio_live_host: "andromeda"
+
+# Hosts that lend their processors to the live studio (24 December 2026, the owner: the first
+# host "is a reserved capacity"). Such a host keeps no studio of its own: one container there
+# takes single questions from the live host's queue and writes the answers to the live host's
+# database, both through an SSH tunnel (tasks/studio-reserve.yaml), the way the owner's
+# laptop does. The plans it asks are signed in on that host by the owner, never copied from
+# the live one: a copied sign-in is the same session, and the first of the two to renew it
+# signs the other out. Book jobs stay on the live host.
+studio_reserve_hosts: ["almonium"]
+
+# A host's public key as another of our hosts must know it before it connects (the two
+# cannot ask each other for it safely).
+ssh_host_keys:
+  andromeda: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINGCNGcw1J+4NW6zOBB031NoEnea6eMpgZoj1l9r5yMD"

@@ -668,6 +668,46 @@ through the host's Traefik and under the public name with the certificate checke
 passes while DNS still points at the other host. The account the plan containers run as is
 looked up on the host (`deployments.prod.plans.owner`), not written as a number.
 
+## The reserve: question workers on another host
+
+The studio's host has four cores, and its single questions (a dictionary writer's word, which
+meaning a book sentence shows) are limited by them, not by the plans. A host named in
+`studio_reserve_hosts` (`ansible/group_vars/all/vars.yaml`; `almonium` since 24 December
+2026, at the owner's word: "this is a reserved capacity") lends its processors:
+
+- **One source of truth.** The reserve keeps no studio. One container there
+  (`almonium_studio_asks_reserve_prod`) takes from the live studio's `asks` queue and writes
+  each answer to the live studio's database. Nothing is carried back by a timer. Book jobs
+  (`plans`) stay on the live host: they run for hours, and only that host lets an earlier
+  worker finish its job across a release.
+- **The tunnel.** `almonium-studio-reserve-tunnel.service` on the reserve host keeps an SSH
+  connection to the live host that puts its RabbitMQ and PgBouncer on the reserve's own
+  loopback (`studio.shared.reserve.broker_port`, `.db_port`). Its key
+  (`~/.ssh/studio_reserve_key`, made on the reserve host and never copied) is accepted by the
+  live host for those two forwarded ports and nothing else: no shell, no command, and only
+  from the reserve host's address.
+- **Its own sign-ins.** The plans are signed in on the reserve host by the owner, in the same
+  folders as on the live host (`~/.local/share/almonium-factory-pilot`):
+  `CODEX_HOME=<folder>/codex-home <folder>/bin/codex login --device-auth`, the same for
+  `codex-family`, and `CLAUDE_CONFIG_DIR=<folder>/claude-almo ~/.local/bin/claude auth login`,
+  the same for `claude-family`. Never copy a sign-in from the live host and use it: a copy is
+  the same session, and the first of the two hosts to renew it signs the other out. Google's
+  (`agy`) is the exception and may be copied. The accounts are the same as the live host's, so
+  the reserve adds processors, not allowance.
+- **How many.** `studio.shared.reserve.ask_places` in `ansible/vars/apps/studio/vars.yaml`
+  (16); 0 removes the container and leaves the tunnel. The container has a quarter of the
+  processor share of everything else on that host, so the site, the backend and the
+  dictionary go first.
+- **How it is released.** `ansible/tasks/studio-reserve.yaml`, included by the studio's
+  playbook: every release of the studio brings the reserve to the same image afterwards, and
+  a reserve that cannot be reached does not fail the release. To change the number of places
+  or start it without releasing the studio, run the studio's "Prod Pipeline" by hand with
+  `reserve_only` and the digest production runs
+  (`docker inspect <web container> --format '{{.Config.Image}}'` on the live host).
+- **To stop it at once:** `docker stop almonium_studio_asks_reserve_prod` on the reserve host
+  (it finishes the questions in hand, five minutes at most); the questions stay with the live
+  host's own workers. Set `ask_places` to 0 to keep it off.
+
 ## Moving to a new server
 
 Every timer, script and service on the host is installed from a repository; nothing
@@ -870,3 +910,5 @@ removes what is left, so remove by hand: the studio's containers and
 (`almonium_studio_lexicon_prod`, with its passwords in the vaults), the broker's vhost
 `/almonium_studio_prod`, the unit files `almonium-lexicon-*` in `/etc/systemd/system`, and
 `/home/almonium/lexicon` and `/home/almonium/studio` once the new host has been backed up.
+While the old host is the reserve (section above), keep `~/.local/share/almonium-factory-pilot`,
+`~/.local/bin`, `~/.local/share/claude` and `~/deploy_slots/almonium-studio_prod/reserve`.
