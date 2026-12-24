@@ -719,7 +719,9 @@ meaning a book sentence shows) and its book jobs are limited by them, not by the
   (`agy`) is the exception and may be copied. The accounts are the same as the live host's, so
   the reserve adds processors, not allowance.
 - **How many.** `studio.shared.reserve.ask_places` (20 since 25 December 2026, 16 the evening
-  before) and `.plan_places` (6) in `ansible/vars/apps/studio/vars.yaml`; 0 removes that
+  before) and `.plan_places` (10; the live host went from 12 to 8 book jobs and from 24 to 16
+  questions the same night, places moved rather than added) in
+  `ansible/vars/apps/studio/vars.yaml`; 0 removes that
   worker, a book job in hand first being finished, and leaves the tunnel. The containers have
   a quarter of the processor share of everything else on that host, so the site, the backend
   and the dictionary go first. If that host's load stands above 6 or the site slows, take

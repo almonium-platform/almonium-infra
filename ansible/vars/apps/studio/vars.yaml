@@ -46,8 +46,15 @@ shared:
   # and `.plans` went up with them (6g, 4g). `worker_places` stays: its queue was empty and a
   # process with the language models is 1.9 GB. If the load there stands above 8 or swap
   # fills, take `ask_places` down first (the studio's RUNBOOK says how, without a release).
+  #
+  # 25 December 2026: 8 and 16. At 12 and 24 the host stood at a load of 17 to 22 with its
+  # swap full (4,030 of 4,095 MB; two book-job workers at 3.5 and 2.1 GB, one of them
+  # finishing), while the first server, which lends its processors (`reserve` below), stood
+  # at 2. The owner agreed to move places there instead of adding them: a third off this
+  # host, and the reserve's book jobs 6 to 10. A book place measured 0.34 GB that night with
+  # every place at work, twice the figure above.
   worker_places: 2
-  plan_places: 12
+  plan_places: 8
   # How many earlier `plans` workers may be finishing their jobs at once. A release starts a
   # new one and tells the one before to take nothing new and finish (playbook: "Let the
   # earlier plans workers finish"); a worker with a book in hand can take hours, and releases
@@ -56,7 +63,7 @@ shared:
   # jobs go back to the queue, which is what every release did to the second one before.
   # With `plan_places` 12 a finishing worker holds up to twelve jobs, some 1.6 GB.
   plans_finishing_max: 3
-  ask_places: 24
+  ask_places: 16
   # Readers' words written side by side when several are looked up together: the processes
   # the `asks_live` worker grows to, and the words the studio's lexicon/host/answer-wanted
   # takes at once (it reads LIVE_ASK_PLACES from the running container). The one number for
@@ -72,10 +79,13 @@ shared:
   # word on 24 December 2026, on a host whose other work then took about one of its four
   # cores; 20 and book jobs too the same night ("book jobs on old server too, increase
   # reserve capacity to 20"), when the studio's own host stood at a load of 7 to 19 with its
-  # places full and this one at 1 with 13 GB free. Six book places is this file's choice, not
-  # the owner's number: half the live host's, 26 calls at once with the questions. A question
-  # place is 0.14 GB and a book place 0.17 GB. The containers get a quarter of the others'
-  # share of a busy processor, so the site, the backend and the dictionary go first.
+  # places full and this one at 1 with 13 GB free. Six book places were this file's choice;
+  # ten since later that night, when the owner agreed to move places here from the live host
+  # (its `plan_places` 12 to 8, `ask_places` 24 to 16). With six at work the worker held
+  # 2.06 GB (0.34 GB a place) and this host stood at a load of 2.4 with 11 GB available, so
+  # ten is some 3.4 GB under `plans_memory_limit`. A question place is 0.14 GB. The
+  # containers get a quarter of the others' share of a busy processor, so the site, the
+  # backend and the dictionary go first.
   # `consumer_priority`: the queue gives a job to the reserve's workers first while one has a
   # free place and to the live host's own when they are all busy (the studio's
   # QUEUE_CONSUMER_PRIORITY; RabbitMQ's consumer priority); 0 shares evenly by free places,
@@ -84,9 +94,9 @@ shared:
   # have the usual ones).
   reserve:
     ask_places: 20
-    plan_places: 6
+    plan_places: 10
     memory_limit: "4g"
-    plans_memory_limit: "3g"
+    plans_memory_limit: "5g"
     cpu_shares: 256
     consumer_priority: 10
     db_port: "56432"
