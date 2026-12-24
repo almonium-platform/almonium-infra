@@ -22,8 +22,8 @@
 # playbook installs everything and leaves every timer and service stopped and disabled
 # (-e lexicon_running=false does the same on the live host).
 - name: Set up the dictionary workspace
-  # the first host unless another group of the inventory is named: -e target_host=andromeda
-  hosts: "{{ target_host | default('almonium') }}"
+  # the studio's host unless another group of the inventory is named with -e target_host
+  hosts: "{{ target_host | default('andromeda') }}"
   vars:
     lexicon_home: /home/almonium/lexicon
     # the timers and services run only beside the studio that does the work
