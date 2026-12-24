@@ -9,6 +9,7 @@ WorkingDirectory=/home/almonium/lexicon/almonium-studio
 # data/out/status/status.json, which production's studio container reads (LEXICON_STATUS_FILE)
 ExecStart=/home/almonium/lexicon/venv/bin/python lexicon/lexicon_status.py
 Nice=15
+CPUWeight=5
 MemoryMax=2G
 # the first run checks every entry once; later runs read only what changed
 TimeoutStartSec=2h

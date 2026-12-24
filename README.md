@@ -137,9 +137,19 @@ environments in its `sync_peers`, and a removal reaches the other copies a day
 after it was made. The laptop pushes to both, since neither can reach it.
 
 Single questions from outside the processor (a dictionary writer's word) have
-their own container, `asks`: one process when idle, up to four as questions
-queue (`--autoscale=4,1`), 4 GB at most (`memory_limits.asks`). They do not
+their own container, `asks`: one process when idle, up to `shared.ask_places`
+(eight) as questions queue, 4 GB at most (`memory_limits.asks`). They do not
 wait behind a book job.
+
+The `worker` (general jobs, publishing among them) and the `plans` container
+below grow the same way, to `shared.worker_places` (two) and
+`shared.plan_places` (four). The numbers and what they were measured from are
+in `ansible/vars/apps/studio/vars.yaml`; raise one there and it holds from the
+next studio deploy. Free memory is what they are limited by, not the plans.
+These containers and the dictionary's services have a smaller share of the
+cores than the product's (`cpu_shares`, `CPUWeight`): `Nice` alone only ranks a
+process within its own service, so on 24 December 2026 a script that counts
+entries took a whole core from the site at `Nice=15`.
 
 A question somebody is waiting on at a screen has a container of its own,
 `asks_live` (queue `asks-live`, one process when idle and up to
@@ -148,13 +158,13 @@ most): the entry of a word a reader just looked up, which the studio's
 `lexicon/answer_wanted.py` marks `live`. That one number in
 `ansible/vars/apps/studio/vars.yaml` is also how many words the studio's
 `lexicon/host/answer-wanted` takes at once: it reads `LIVE_ASK_PLACES` from the
-running container. The four places of `asks` can be full of the list writers' words
+running container. The places of `asks` can be full of the list writers' words
 and a reader's word is still asked at once.
 
 Production's books stack also runs a `plans` worker and a `planner` loop
 (`deployments.prod.plans` in `ansible/vars/apps/studio/vars.yaml`): the jobs
 that call the owner's Codex and Claude plans, on the sign-ins kept on the host
-under `~/.local/share/almonium-factory-pilot`, one job at a time. Studio's
+under `~/.local/share/almonium-factory-pilot`, up to four jobs at a time. Studio's
 Codex accounts are `codex-home` and `codex-family`, and its Claude accounts
 are `claude-almo` and `claude-family`. The worker defaults to `codex-home`
 and `claude-almo`, which links to the original

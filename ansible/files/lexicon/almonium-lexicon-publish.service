@@ -8,6 +8,7 @@ Type=oneshot
 User=almonium
 ExecStart=/usr/local/sbin/almonium-lexicon-publish-entries
 Nice=10
+CPUWeight=20
 MemoryMax=1500M
 # a first pass sends the whole dictionary: most of an hour at two requests at a time
 TimeoutStartSec=3h

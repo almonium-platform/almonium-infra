@@ -60,7 +60,7 @@ x-studio-environment: &studio-environment
   # the 15-minute pass also asks which meaning new book sentences show (studio
   # docs/BOOK_EXAMPLES.md); only here, where the one library lives
   BOOK_EXAMPLES_AUTO: "true"
-  FACTORY_MAX_PRODUCTIONS: "1"
+  FACTORY_MAX_PRODUCTIONS: "2"
   FACTORY_LEVELS: {{ app_cfg.plans.factory_levels | to_json }}
   # only the books readers opened here; the wanted queue stays the laptop's
   FACTORY_WANTED_QUEUE: "false"
@@ -137,7 +137,11 @@ services:
       - almonium_studio.config
       - worker
       - --loglevel=INFO
-      - --concurrency=1
+      # grows when jobs queue, so a book's publication does not wait behind a word count; a
+      # process that has loaded many languages' models is replaced after its job
+      - "--autoscale={{ studio.shared.worker_places }},1"
+      - --prefetch-multiplier=1
+      - --max-memory-per-child=1800000
     environment: *studio-environment
     volumes:
       - "{{ app_cfg.media_root }}:/app/media"
@@ -147,6 +151,8 @@ services:
       - db-net
     restart: unless-stopped
     mem_limit: {{ studio.shared.memory_limits.worker | to_json }}
+    # what a reader waits for goes first when the cores are full (the others have 1024)
+    cpu_shares: 512
 
   # A reader waiting for a book (the processor's LIVE_QUEUE, "live"): the fetch and
   # the steps up to readable text, nothing else, so the worker above never stands
@@ -193,9 +199,13 @@ services:
       - db-net
     restart: unless-stopped
     mem_limit: {{ studio.shared.memory_limits.sync | to_json }}
+    # what a reader waits for goes first when the cores are full (the others have 1024)
+    cpu_shares: 512
 
 {% if app_cfg.plans is defined %}
-  # The jobs that call a plan's CLI (the processor's PLAN_QUEUE, "plans"): one at a time.
+  # The jobs that call a plan's CLI (the processor's PLAN_QUEUE, "plans"): one
+  # process when idle, up to `plan_places` as they queue, so one long book does not hold up
+  # every other.
   # It runs as the host account that owns the sign-ins, which the CLIs refresh in place.
   plans:
     image: "{{ deploy_image_reference }}"
@@ -207,7 +217,8 @@ services:
       - almonium_studio.config
       - worker
       - --loglevel=INFO
-      - --concurrency=1
+      - "--autoscale={{ studio.shared.plan_places }},1"
+      - --prefetch-multiplier=1
       - --queues=plans
       - "--hostname=plans-oci@%h"
     # A job here is a whole chapter or a whole book on a plan: minutes to hours. Told to stop,
@@ -232,11 +243,14 @@ services:
       - db-net
     restart: unless-stopped
     mem_limit: {{ studio.shared.memory_limits.plans | to_json }}
+    # what a reader waits for goes first when the cores are full (the others have 1024)
+    cpu_shares: 512
 
   # Single questions from outside the processor (the processor's ASK_QUEUE): a dictionary
   # writer's word, seconds each. They have this container so that they do not wait behind a
-  # book on `plans`. One process when idle, up to four as questions queue; a call is mostly
-  # waiting on the provider, so the limit is memory (some 0.8 GB a running CLI), not cores.
+  # book on `plans`. One process when idle, up to `ask_places` as questions queue; a call is
+  # mostly waiting on the provider, so the limit is memory (four at once peaked at 0.8 GB for
+  # the whole container on 24 December 2026), not cores.
   asks:
     image: "{{ deploy_image_reference }}"
     container_name: "almonium_studio_asks_{{ deploy_environment }}_{{ deploy_slot }}"
@@ -247,7 +261,7 @@ services:
       - almonium_studio.config
       - worker
       - --loglevel=INFO
-      - --autoscale=4,1
+      - "--autoscale={{ studio.shared.ask_places }},1"
       - --prefetch-multiplier=1
       - --queues=asks
       - "--hostname=asks-oci@%h"
@@ -260,10 +274,12 @@ services:
       - db-net
     restart: unless-stopped
     mem_limit: {{ studio.shared.memory_limits.asks | to_json }}
+    # what a reader waits for goes first when the cores are full (the others have 1024)
+    cpu_shares: 512
 
   # The questions somebody is waiting on at a screen (the processor's LIVE_ASK_QUEUE): the
   # entry of a word a reader just looked up, which lexicon/answer_wanted.py marks "live".
-  # A worker kept for them alone, so the four places of `asks` can be full of the list
+  # A worker kept for them alone, so the places of `asks` can be full of the list
   # writers' words and a reader's word is still asked at once. One process when idle, up to
   # `live_ask_places` as readers' words come together; the studio's lexicon/host/answer-wanted
   # reads the same number (LIVE_ASK_PLACES) and takes no more words at once.
@@ -309,6 +325,8 @@ services:
       - db-net
     restart: unless-stopped
     mem_limit: {{ studio.shared.memory_limits.planner | to_json }}
+    # what a reader waits for goes first when the cores are full (the others have 1024)
+    cpu_shares: 512
 {% endif %}
 
   # Offline sentence alignment only (the processor's SENTENCE_ALIGNMENT_QUEUE,
@@ -340,6 +358,8 @@ services:
       - db-net
     restart: unless-stopped
     mem_limit: {{ studio.shared.memory_limits.aligner | to_json }}
+    # what a reader waits for goes first when the cores are full (the others have 1024)
+    cpu_shares: 512
 
 networks:
   proxy-net:

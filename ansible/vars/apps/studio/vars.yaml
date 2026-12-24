@@ -9,7 +9,7 @@ shared:
   # Each sits at about 0.2 GB (app) and 0.6 GB (the workers) when idle.
   memory_limits:
     app: "1g"
-    worker: "2g"
+    worker: "4g"
     live: "2g"
     sync: "2g"
     plans: "3g"
@@ -17,6 +17,16 @@ shared:
     asks_live: "3g"
     planner: "2g"
     aligner: "2560m"
+  # How many jobs of each kind run side by side when they queue up. Each container keeps one
+  # process while there is little to do and grows to its number, then shrinks again. Measured
+  # 24 December 2026 on this host of 4 cores and 24 GB with 9 GB free: a place costs some
+  # 0.2-0.3 GB (a running claude or codex 0.13-0.2 GB), a `worker` process with its language
+  # models up to 1.9 GB. All of them full is some 4 GB more than one of each. A model call
+  # waits on the provider, so what limits these is memory: about 28 Codex calls at once froze
+  # the host on 1 December 2026, and plans, asks and asks_live together stay at 15.
+  worker_places: 2
+  plan_places: 4
+  ask_places: 8
   # Readers' words written side by side when several are looked up together: the processes
   # the `asks_live` worker grows to, and the words the studio's lexicon/host/answer-wanted
   # takes at once (it reads LIVE_ASK_PLACES from the running container). The one number for
@@ -52,8 +62,8 @@ deployments:
     # `planner` loop reads the meters and starts the next book (studio
     # catalog/factory.py). The Codex and Claude programs and their sign-ins live on the host,
     # put there by the owner (`codex login`, `claude auth login`), and are mounted in at their
-    # own paths. One job at a time, one call at a time: on 2026-12-01 about 28 Codex calls at
-    # once froze this host. Staging has none of this.
+    # own paths. `plan_places` jobs at a time, each making one call at a time: on 2026-12-01
+    # about 28 Codex calls at once froze this host. Staging has none of this.
     plans:
       # the host account that owns the sign-ins, with the image's group so media can be read
       user: "1002:10001"

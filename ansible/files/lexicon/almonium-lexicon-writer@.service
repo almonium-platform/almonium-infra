@@ -17,4 +17,5 @@ RestartSec=60
 TimeoutStopSec=20
 # this host serves production: a writer only reads lists and waits on the gateway
 Nice=10
+CPUWeight=20
 MemoryMax=1G

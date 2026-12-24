@@ -10,4 +10,5 @@ WorkingDirectory=/home/almonium/lexicon/almonium-studio
 # takes in what other machines wrote, then commits and pushes what was written here
 ExecStart=/home/almonium/lexicon/venv/bin/python lexicon/lexicon_data_sync.py
 Nice=10
+CPUWeight=20
 MemoryMax=1500M

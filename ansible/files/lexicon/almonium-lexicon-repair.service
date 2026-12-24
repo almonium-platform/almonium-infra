@@ -8,6 +8,7 @@ Type=oneshot
 User=almonium
 ExecStart=/usr/local/sbin/almonium-lexicon-repair-entries
 Nice=10
+CPUWeight=20
 MemoryMax=1G
 # twenty calls at most, each waited for through the gateway
 TimeoutStartSec=1h
