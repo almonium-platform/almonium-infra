@@ -1,0 +1,21 @@
+# Separate from deploy-db so a diagnostic change never restarts the database.
+- name: Install the Studio diagnostics reader after catalogue migrations
+  hosts: almonium
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Grant only the two public book summary views
+      ansible.builtin.command:
+        cmd: docker exec -i postgres psql -Xw -v ON_ERROR_STOP=1 -U postgres -d almonium_studio
+        stdin: "{{ lookup('ansible.builtin.file', 'studio-reader/install.sql') }}"
+
+    - name: Verify the reader can open both views in a read-only session
+      ansible.builtin.command:
+        cmd: docker exec -i postgres psql -XwAt -v ON_ERROR_STOP=1 -U studio_reader -d almonium_studio
+        stdin: |
+          SHOW transaction_read_only;
+          SELECT 1 FROM summary_runs LIMIT 0;
+          SELECT 1 FROM summary_calls LIMIT 0;
+      register: studio_reader_probe
+      changed_when: false
+      failed_when: studio_reader_probe.rc != 0 or studio_reader_probe.stdout != 'on'

@@ -388,6 +388,33 @@ the `monitoring` vault id; GitHub Actions has its password as
 `ANSIBLE_VAULT_PASSWORD_MONITORING`. The **Deploy Monitoring** workflow applies
 the stack. Alloy's own UI binds to localhost: `ssh -L 12345:127.0.0.1:12345 oci`.
 
+## Reading Studio summary runs
+
+For production diagnostics, use the dedicated `studio_reader` login via the
+existing PostgreSQL container socket on the host. No database secret leaves
+the host. There is no password, PgBouncer mapping or new network listener.
+
+```sh
+ssh oci 'docker exec -i postgres psql -Xw -v ON_ERROR_STOP=1 -U studio_reader -d almonium_studio' <<'SQL'
+SELECT edition, started_at, status, error, summary
+FROM summary_runs ORDER BY created_at DESC LIMIT 5;
+SQL
+```
+
+`summary_calls` exposes the saved answers, token counts and estimated costs
+for those runs. Filter by `run_id` to inspect one verdict. Both views show
+only book summary jobs on published, public, ownerless originals with no
+pending withdrawal. The reader has no grants on the underlying tables.
+The server defaults its sessions to read-only with a 15-second statement
+timeout. Keep unpublished drafts and private diagnostics out of public logs.
+
+The **Install Studio diagnostics reader** workflow applies
+`ansible/playbook-studio-reader.yaml` after a change to these grants. Run
+it manually after provisioning a fresh Studio database and migrating its
+tables. Coordinate changes to columns used by these views before dropping
+or changing their types. Test visibility and permissions with
+`bash ansible/files/studio-reader/test.sh` on disposable PostgreSQL 16.
+
 ## PostgreSQL backups
 
 The database role creates fresh custom-format dumps for every tenant marked
