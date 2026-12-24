@@ -584,6 +584,31 @@ are managed separately.
 The database and RabbitMQ roles also ensure Docker is installed and running,
 so existing hosts remain deployable without first running the bootstrap.
 
+## More than one host
+
+The inventory has a group for each host (`almonium`, `andromeda`). Which host an application
+lives on is written once, in `ansible/group_vars/all/vars.yaml` (`app_hosts`): the database
+and RabbitMQ playbooks create on a host only the databases, read-only roles and broker logins
+of the applications listed for it, and back up only those. What else differs on a host is
+beside the stack's own settings (`db_backup_by_host` in `vars/stacks/db/vars.yaml`: its own
+restic repository, no check of the laptop's backup).
+
+The host playbooks (bootstrap, DB, RabbitMQ) run against `almonium` unless another group is
+named with `-e target_host=<group>`; the workflows here name none, so a push still deploys
+to the first host only. A second host is set up from a machine that holds the vault
+passwords:
+
+```bash
+cd ansible
+ansible-playbook -i inventory/hosts.ini playbook-deploy-db.yaml -e target_host=andromeda \
+  --vault-id db@<file>
+ansible-playbook -i inventory/hosts.ini playbook-deploy-rabbitmq.yaml -e target_host=andromeda \
+  --vault-id rabbitmq@<file> --vault-id almonium_prod@<file> --vault-id almonium_staging@<file>
+```
+
+The DB playbook creates the host's restic repository when the bucket has none under its
+prefix. Andromeda was set up this way on 24 December 2026, for the studio.
+
 ## Moving to a new server
 
 Every timer, script and service on the host is installed from a repository; nothing

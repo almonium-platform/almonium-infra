@@ -5,3 +5,15 @@ platform:
   rabbitmq:
     host: "rabbitmq"
     port: "5672"
+
+# Which host (inventory group) each application's database, broker login and containers
+# live on. The database and RabbitMQ playbooks set up on a host only what is listed for it.
+# The studio is moving from almonium to andromeda (24 December 2026): while both are named,
+# its database and broker login exist on both, and it is served from where its playbook
+# deploys it. Take almonium off the list once the studio there is switched off.
+app_hosts:
+  almonium: ["almonium"]
+  fam_sub: ["almonium"]
+  secundor: ["almonium"]
+  almonium_lexicon: ["almonium"]
+  almonium_studio: ["almonium", "andromeda"]

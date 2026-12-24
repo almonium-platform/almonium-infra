@@ -15,6 +15,19 @@ db_backup_defaults:
     keep_weekly: 4
     keep_monthly: 3
 
+# What differs on a host other than the first. Each host has its own restic repository (its
+# own prefix in the bucket): two hosts pruning one repository at the same hour would lock each
+# other out. The check of the laptop's own backup runs on the first host only.
+db_backup_by_host:
+  andromeda:
+    b2:
+      prefix: "andromeda-postgres"
+    folders:
+      - /home/almonium/studio/prod/media
+    laptop_check: false
+
+# Every database there is. A host gets the ones whose application lives on it
+# (group_vars/all: app_hosts).
 postgres_app_tenants:
   - app_id: "almonium"
     environment: "prod"

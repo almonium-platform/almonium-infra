@@ -6,9 +6,32 @@
   ansible.builtin.include_vars:
     file: "{{ playbook_dir }}/vars/stacks/db/vault.yaml"
 
+# One list names every database; a host sets up, grants and backs up only the ones whose
+# application lives on it (group_vars/all: app_hosts).
+- name: Keep the databases that live on this host
+  ansible.builtin.set_fact:
+    db_host: "{{ group_names | first }}"
+    postgres_app_tenants: >-
+      {{ postgres_app_tenants
+         | selectattr('app_id', 'in',
+                      app_hosts | dict2items
+                      | selectattr('value', 'contains', group_names | first)
+                      | map(attribute='key') | list)
+         | list }}
+
+- name: Keep the read-only roles into those databases
+  ansible.builtin.set_fact:
+    postgres_reader_grants: >-
+      {{ postgres_reader_grants | default([])
+         | selectattr('db_name', 'in', postgres_app_tenants | map(attribute='db_name') | list)
+         | list }}
+
 - name: Combine public and encrypted backup configuration
   ansible.builtin.set_fact:
-    db_backup_config: "{{ db_backup_defaults | combine(db_backup, recursive=True) }}"
+    db_backup_config: >-
+      {{ db_backup_defaults
+         | combine((db_backup_by_host | default({}))[db_host] | default({}), recursive=True)
+         | combine(db_backup, recursive=True) }}
   no_log: true
 
 - name: Ensure host backup dir exists
@@ -122,6 +145,16 @@
     group: root
     mode: "0600"
 
+# A host's first backup needs its repository to exist. Until 24 December 2026 that was a
+# command typed on the host; the unit's own environment file is read the way the backup reads it.
+- name: Create the backup repository where there is none yet
+  ansible.builtin.command: >-
+    systemd-run --quiet --wait --collect --pipe
+    --property=EnvironmentFile=/etc/db-backup.env
+    sh -c 'restic cat config >/dev/null 2>&1 && echo there || { restic init >/dev/null && echo made; }'
+  register: db_backup_repository
+  changed_when: "'made' in db_backup_repository.stdout"
+
 - name: Ensure the directory Alloy reads host metrics from exists
   ansible.builtin.file:
     path: /var/lib/node-exporter-textfile
@@ -170,6 +203,7 @@
     owner: root
     group: root
     mode: "0700"
+  when: db_backup_config.laptop_check | default(true)
 
 - name: Install laptop backup check units
   ansible.builtin.template:
@@ -181,6 +215,7 @@
   loop:
     - laptop-backup-check.service
     - laptop-backup-check.timer
+  when: db_backup_config.laptop_check | default(true)
 
 - name: Enable laptop backup check timer
   ansible.builtin.systemd:
@@ -188,6 +223,7 @@
     enabled: true
     state: started
     daemon_reload: true
+  when: db_backup_config.laptop_check | default(true)
 
 - name: Check if postgres container exists
   community.docker.docker_container_info:

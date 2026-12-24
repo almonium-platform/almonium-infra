@@ -71,6 +71,31 @@
       - almonium_prod.studio.rabbitmq.password | string | length > 0
     fail_msg: "Missing Almonium RabbitMQ deployment vars or secrets."
 
+# A host gets the logins of the applications that live on it (group_vars/all: app_hosts).
+- name: Keep the broker logins that live on this host
+  ansible.builtin.set_fact:
+    rabbitmq_logins: >-
+      {{ [
+           {'app_id': 'almonium',
+            'username': almonium.deployments.prod.rabbitmq.username,
+            'vhost': almonium.deployments.prod.rabbitmq.vhost,
+            'password': almonium_prod.rabbitmq.password},
+           {'app_id': 'almonium',
+            'username': almonium.deployments.staging.rabbitmq.username,
+            'vhost': almonium.deployments.staging.rabbitmq.vhost,
+            'password': almonium_staging.rabbitmq.password},
+           {'app_id': 'almonium_studio',
+            'username': studio.deployments.prod.rabbitmq.username,
+            'vhost': studio.deployments.prod.rabbitmq.vhost,
+            'password': almonium_prod.studio.rabbitmq.password}
+         ]
+         | selectattr('app_id', 'in',
+                      app_hosts | dict2items
+                      | selectattr('value', 'contains', group_names | first)
+                      | map(attribute='key') | list)
+         | list }}
+  no_log: true
+
 - name: Ensure broker-net exists
   community.docker.docker_network:
     name: broker-net
@@ -106,10 +131,7 @@
   shell: |
     docker exec rabbitmq rabbitmqctl list_vhosts -q | grep -Fxq '{{ item.vhost }}' \
       || docker exec rabbitmq rabbitmqctl add_vhost '{{ item.vhost }}'
-  loop:
-    - vhost: "{{ almonium.deployments.prod.rabbitmq.vhost }}"
-    - vhost: "{{ almonium.deployments.staging.rabbitmq.vhost }}"
-    - vhost: "{{ studio.deployments.prod.rabbitmq.vhost }}"
+  loop: "{{ rabbitmq_logins }}"
   loop_control:
     label: "{{ item.vhost }}"
 
@@ -121,25 +143,13 @@
       docker exec rabbitmq rabbitmqctl add_user '{{ item.username }}' '{{ item.password }}'
     fi
     docker exec rabbitmq rabbitmqctl set_user_tags '{{ item.username }}'
-  loop:
-    - username: "{{ almonium.deployments.prod.rabbitmq.username }}"
-      password: "{{ almonium_prod.rabbitmq.password }}"
-    - username: "{{ almonium.deployments.staging.rabbitmq.username }}"
-      password: "{{ almonium_staging.rabbitmq.password }}"
-    - username: "{{ studio.deployments.prod.rabbitmq.username }}"
-      password: "{{ almonium_prod.studio.rabbitmq.password }}"
+  loop: "{{ rabbitmq_logins }}"
   loop_control:
     label: "{{ item.username }}"
 
 - name: Ensure RabbitMQ permissions are correct
   shell: |
     docker exec rabbitmq rabbitmqctl set_permissions -p '{{ item.vhost }}' '{{ item.username }}' '.*' '.*' '.*'
-  loop:
-    - username: "{{ almonium.deployments.prod.rabbitmq.username }}"
-      vhost: "{{ almonium.deployments.prod.rabbitmq.vhost }}"
-    - username: "{{ almonium.deployments.staging.rabbitmq.username }}"
-      vhost: "{{ almonium.deployments.staging.rabbitmq.vhost }}"
-    - username: "{{ studio.deployments.prod.rabbitmq.username }}"
-      vhost: "{{ studio.deployments.prod.rabbitmq.vhost }}"
+  loop: "{{ rabbitmq_logins }}"
   loop_control:
     label: "{{ item.username }} -> {{ item.vhost }}"
