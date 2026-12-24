@@ -691,7 +691,12 @@ meaning a book sentence shows) are limited by them, not by the plans. A host nam
   `CODEX_HOME=<folder>/codex-home <folder>/bin/codex login --device-auth`, the same for
   `codex-family`, and `CLAUDE_CONFIG_DIR=<folder>/claude-almo ~/.local/bin/claude auth login`,
   the same for `claude-family`. Never copy a sign-in from the live host and use it: a copy is
-  the same session, and the first of the two hosts to renew it signs the other out. Google's
+  the same session, and the first of the two hosts to renew it signs the other out. And where
+  a folder already holds a copy, move its `auth.json` (Codex) out before signing in: `codex
+  login` revokes the session it finds in the folder, and on 24 December 2026 that signed the
+  live host's Codex out for eleven minutes (21:11 to 21:22 UTC; 187 questions refused, 17
+  productions held and started again, nothing charged). The Claude sign-ins made the same
+  way did not harm the live host's. Google's
   (`agy`) is the exception and may be copied. The accounts are the same as the live host's, so
   the reserve adds processors, not allowance.
 - **How many.** `studio.shared.reserve.ask_places` in `ansible/vars/apps/studio/vars.yaml`
