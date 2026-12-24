@@ -207,9 +207,15 @@ services:
   # process when idle, up to `plan_places` as they queue, so one long book does not hold up
   # every other.
   # It runs as the host account that owns the sign-ins, which the CLIs refresh in place.
+  # It is not one of the slot's containers. Each release starts its own, in a Compose project
+  # named for the release (the profile keeps it out of the slot's project), so that deploying
+  # to this slot again leaves an earlier one alone while it finishes its job. Until
+  # 24 December 2026 it was named for the slot, and the second release after it removed it
+  # with its job half done: twelve releases in ninety minutes stopped one book three times.
   plans:
     image: "{{ deploy_image_reference }}"
-    container_name: "almonium_studio_plans_{{ deploy_environment }}_{{ deploy_slot }}"
+    container_name: "almonium_studio_plans_{{ deploy_environment }}_{{ plans_release }}"
+    profiles: ["plans"]
     user: {{ app_cfg.plans.user | to_json }}
     command:
       - celery
@@ -223,8 +229,9 @@ services:
       - "--hostname=plans-oci@%h"
     # A job here is a whole chapter or a whole book on a plan: minutes to hours. Told to stop,
     # the worker takes nothing new and finishes the job in hand (Celery's warm shutdown), and
-    # the deploy lets it: the playbook stops the previous slot's container in the background
-    # with this allowance. Six hours is what RabbitMQ allows one delivery (consumer_timeout).
+    # the deploy lets it: the playbook stops every earlier release's container in the
+    # background with this allowance. Six hours is what RabbitMQ allows one delivery
+    # (consumer_timeout).
     stop_grace_period: 6h
     environment: &studio-plans-environment
       <<: *studio-environment

@@ -169,10 +169,18 @@ Codex accounts are `codex-home` and `codex-family`, and its Claude accounts
 are `claude-almo` and `claude-family`. The worker defaults to `codex-home`
 and `claude-almo`, which links to the original
 `claude-home` sign-in on the current host. A deploy
-does not cut such a job off: the previous slot's `plans` container is told to
-stop and left to finish, for up to six hours, and removed when it exits. So
-one `almonium_studio_plans_prod_<previous slot>` container outliving a deploy
-is expected, not a leftover slot; do not remove it by hand.
+does not cut such a job off. The `plans` worker is not one of the slot's
+containers: every release starts its own, `almonium_studio_plans_prod_r<UTC
+time of the release>`, in a Compose project of that name, once the new slot
+answers. The workers of earlier releases are told to stop: each takes nothing
+new, finishes the jobs it has, for up to six hours, and is removed when it
+exits, however many releases come meanwhile. One with no job exits at once.
+Up to `plans_finishing_max` (three) finish side by side; with three still at
+work, the worker of the release just replaced is stopped at once and its jobs
+go back to the queue. So several `almonium_studio_plans_prod_r...` containers
+are expected, not leftovers; the newest is the one taking jobs, and none is to
+be removed by hand. Until 24 December 2026 the worker carried its slot's name
+and the second release after it removed it with its job half done.
 
 The dictionary's workspace on the host is `/home/almonium/lexicon`, set up by
 `ansible/playbook-setup-lexicon-workspace.yaml` (workflow "Set Up Lexicon

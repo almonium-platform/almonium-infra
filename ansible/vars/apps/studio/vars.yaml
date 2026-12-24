@@ -30,6 +30,13 @@ shared:
   # 4 GB of swap. Back to 8 with `memory_limits.asks` 4g if the host is short of memory.
   worker_places: 2
   plan_places: 4
+  # How many earlier `plans` workers may be finishing their jobs at once. A release starts a
+  # new one and tells the one before to take nothing new and finish (playbook: "Let the
+  # earlier plans workers finish"); a worker with a book in hand can take hours, and releases
+  # come minutes apart. One that finishes holds its jobs' processes and no more, about half a
+  # gigabyte with all four places busy (24 December 2026); a fourth is stopped at once and its
+  # jobs go back to the queue, which is what every release did to the second one before.
+  plans_finishing_max: 3
   ask_places: 16
   # Readers' words written side by side when several are looked up together: the processes
   # the `asks_live` worker grows to, and the words the studio's lexicon/host/answer-wanted

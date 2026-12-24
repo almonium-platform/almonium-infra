@@ -79,11 +79,12 @@
     - "'already taken' not in superuser_result.stderr"
   no_log: true
 
-# The previous deploy may have left this slot's plans worker finishing a job (playbook:
-# "Let the previous plans worker finish its job"). Compose would wait out its six-hour stop
-# allowance before recreating it, so it is removed now; its job returns to the queue and
-# the new worker takes it.
-- name: Clear a plans worker still finishing in the target slot
+# A plans worker started before 24 December 2026 is one of its slot's containers and carries
+# the slot's name. Compose would wait out its six-hour stop allowance before recreating it,
+# so one still finishing in this slot is removed now; its job returns to the queue. Workers
+# started since are named for their release and are not the slot's (playbook: "Start this
+# release's plans worker"), so this finds nothing once two releases have run; delete it then.
+- name: Clear a plans worker of the old layout still finishing in the target slot
   community.docker.docker_container:
     name: "almonium_studio_plans_{{ deploy_environment }}_{{ deploy_slot }}"
     state: absent
