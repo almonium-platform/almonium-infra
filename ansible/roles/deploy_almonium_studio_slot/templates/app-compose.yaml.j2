@@ -1,5 +1,6 @@
-{# On a reserve host (tasks/studio-reserve.yaml) this file holds one container, which reaches
-   the live studio's database and queue through a tunnel on the host's own loopback. #}
+{# On a reserve host (tasks/studio-reserve.yaml) this file holds the reserve's two workers,
+   which reach the live studio's database and queue through a tunnel on the host's own
+   loopback. #}
 {% set reserve = studio_reserve_render | default(false) %}
 {% set db_at = ('127.0.0.1:' ~ studio.shared.reserve.db_port) if reserve else (platform.db.host ~ ':' ~ platform.db.port) %}
 {% set broker_at = ('127.0.0.1:' ~ studio.shared.reserve.broker_port) if reserve else (platform.rabbitmq.host ~ ':' ~ platform.rabbitmq.port) %}
@@ -81,6 +82,9 @@ x-studio-environment: &studio-environment
   # a question somebody waits on at a screen (a reader's word without an entry) goes to the
   # `asks_live` container below, never behind the list writers on `asks`
   LIVE_ASK_QUEUE: "asks-live"
+  # the one plan job that opens a reader's upload goes to a worker of this host, which has the
+  # disk; `plans` is also taken by the reserve's workers, which have none (studio settings.py)
+  LOCAL_PLAN_QUEUE: "asks-live"
   # how many of them are asked at once; lexicon/host/answer-wanted reads it and takes as many words
   LIVE_ASK_PLACES: "{{ studio.shared.live_ask_places }}"
   # this host fills the dictionary service (lexicon.almonium.com) by itself; "dictionary" is the
@@ -98,12 +102,26 @@ x-studio-environment: &studio-environment
   DJANGO_SUPERUSER_EMAIL: {{ almonium_env.studio.django.admin_email | to_json }}
   DJANGO_SUPERUSER_PASSWORD: {{ almonium_env.studio.django.admin_password | to_json }}
 
+{% if reserve %}
+# What both of the reserve's workers have over the shared environment: this host's sign-ins,
+# and QUEUE_CONSUMER_PRIORITY, by which the queue gives a job to these workers first while one
+# of them has a free place and to the live host's own only when they are all busy, so that
+# the live host keeps its processors for what only it can do.
+x-studio-reserve-environment: &studio-reserve-environment
+  <<: *studio-environment
+  HOME: {{ (app_cfg.plans.home ~ '/home') | to_json }}
+  CODEX_HOME: {{ (app_cfg.plans.home ~ '/codex-home') | to_json }}
+  CLAUDE_CONFIG_DIR: {{ (app_cfg.plans.home ~ '/claude-almo') | to_json }}
+  DISABLE_AUTOUPDATER: "1"
+  QUEUE_CONSUMER_PRIORITY: "{{ studio.shared.reserve.consumer_priority }}"
+
+{% endif %}
 services:
 {% if reserve %}
   # The reserve's question workers: the live studio's `asks` queue, answered with this host's
-  # own sign-ins. No book job, no planner, no web: it starts nothing and publishes nothing,
-  # and the three switches below are off whatever the live studio has. It shares the host's
-  # network to reach the tunnel on 127.0.0.1. Told to stop, it finishes the questions in hand.
+  # own sign-ins. No planner, no web: it starts nothing and publishes nothing, and the three
+  # switches below are off whatever the live studio has. It shares the host's network to
+  # reach the tunnel on 127.0.0.1. Told to stop, it finishes the questions in hand.
   asks_reserve:
     image: "{{ deploy_image_reference }}"
     container_name: "almonium_studio_asks_reserve_{{ deploy_environment }}"
@@ -120,21 +138,51 @@ services:
       - "--hostname=asks-reserve@%h"
     stop_grace_period: 5m
     environment:
-      <<: *studio-environment
-      HOME: {{ (app_cfg.plans.home ~ '/home') | to_json }}
-      CODEX_HOME: {{ (app_cfg.plans.home ~ '/codex-home') | to_json }}
-      CLAUDE_CONFIG_DIR: {{ (app_cfg.plans.home ~ '/claude-almo') | to_json }}
-      DISABLE_AUTOUPDATER: "1"
+      <<: *studio-reserve-environment
       FACTORY_ENABLED: "false"
       BOOK_EXAMPLES_AUTO: "false"
       BOOK_SUMMARIES_AUTO: "false"
-    volumes:
+    volumes: &studio-reserve-volumes
       - "{{ app_cfg.plans.home }}:{{ app_cfg.plans.home }}"
       - "{{ app_cfg.plans.claude_bin_dir }}:{{ app_cfg.plans.claude_bin_dir }}:ro"
       - "{{ app_cfg.plans.claude_install_dir }}:{{ app_cfg.plans.claude_install_dir }}:ro"
     network_mode: host
     restart: unless-stopped
     mem_limit: {{ studio.shared.reserve.memory_limit | to_json }}
+    cpu_shares: {{ studio.shared.reserve.cpu_shares }}
+
+  # The reserve's book jobs: the live studio's `plans` queue. Like the live host's `plans`
+  # below, each release starts its own in a Compose project named for the release (the profile
+  # keeps it out of the question workers' project), and an earlier one finishes the job it
+  # has. It has no studio disk: the one plan job that needs it is sent to the live host
+  # (LOCAL_PLAN_QUEUE above). The host's name is every container's here, so the release is
+  # in the worker's name; PLAN_WORKER_NAME is the one name a pause finds the newest by.
+  # It keeps the live studio's three switches, unlike the question workers: a book job does
+  # the same wherever it runs, and the summary job does nothing where BOOK_SUMMARIES_AUTO is
+  # off. The passes those switches start are the planner's, and the reserve has no planner.
+  plans_reserve:
+    image: "{{ deploy_image_reference }}"
+    container_name: "almonium_studio_plans_reserve_{{ deploy_environment }}_{{ reserve_release }}"
+    profiles: ["plans"]
+    user: {{ plans_user | to_json }}
+    command:
+      - celery
+      - -A
+      - almonium_studio.config
+      - worker
+      - --loglevel=INFO
+      - "--autoscale={{ studio.shared.reserve.plan_places }},1"
+      - --prefetch-multiplier=1
+      - --queues=plans
+      - "--hostname=plans-reserve-{{ reserve_release }}@%h"
+    stop_grace_period: 6h
+    environment:
+      <<: *studio-reserve-environment
+      PLAN_WORKER_NAME: "reserve"
+    volumes: *studio-reserve-volumes
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: {{ studio.shared.reserve.plans_memory_limit | to_json }}
     cpu_shares: {{ studio.shared.reserve.cpu_shares }}
 {% else %}
   app:

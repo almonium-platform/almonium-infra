@@ -668,18 +668,37 @@ through the host's Traefik and under the public name with the certificate checke
 passes while DNS still points at the other host. The account the plan containers run as is
 looked up on the host (`deployments.prod.plans.owner`), not written as a number.
 
-## The reserve: question workers on another host
+## The reserve: workers on another host
 
 The studio's host has four cores, and its single questions (a dictionary writer's word, which
-meaning a book sentence shows) are limited by them, not by the plans. A host named in
+meaning a book sentence shows) and its book jobs are limited by them, not by the plans. A host named in
 `studio_reserve_hosts` (`ansible/group_vars/all/vars.yaml`; `almonium` since 24 December
 2026, at the owner's word: "this is a reserved capacity") lends its processors:
 
-- **One source of truth.** The reserve keeps no studio. One container there
-  (`almonium_studio_asks_reserve_prod`) takes from the live studio's `asks` queue and writes
-  each answer to the live studio's database. Nothing is carried back by a timer. Book jobs
-  (`plans`) stay on the live host: they run for hours, and only that host lets an earlier
-  worker finish its job across a release.
+- **One source of truth.** The reserve keeps no studio. Its workers take from the live
+  studio's queues and write each answer to the live studio's database. Nothing is carried
+  back by a timer. `almonium_studio_asks_reserve_prod` takes single questions (`asks`), and
+  since 25 December 2026 `almonium_studio_plans_reserve_prod_r<time>` takes book jobs
+  (`plans`), at the owner's word ("book jobs on old server too").
+- **Book jobs across a release.** As on the live host, each release starts a book-job worker
+  of its own on the reserve and tells the earlier one to take nothing new and finish; at most
+  `plans_finishing_max` finish at a time. The newest is the one at work; do not remove an
+  older one. The reserve has no studio disk, so the one plan job that opens a reader's upload
+  (`detect_edition_metadata`) goes to the live host's `asks_live` worker (`LOCAL_PLAN_QUEUE`).
+  The book-job worker keeps the live studio's switches (the summary job does nothing where
+  `BOOK_SUMMARIES_AUTO` is off); the question worker has them off.
+- **The reserve first.** Both workers set `QUEUE_CONSUMER_PRIORITY`
+  (`studio.shared.reserve.consumer_priority`): the queue gives a job to the reserve while it
+  has a free place, and to the live host's own workers when the reserve is full. Without it
+  the queue shares by free places and the live host, with more of them, kept three jobs in
+  five while the reserve stood nearly idle (24 December 2026). Tried on a scratch queue
+  first: twelve jobs sent one after another all went to the worker with the number; a burst
+  larger than its places spilled over to the other. 0 goes back to even sharing.
+- **What a broken tunnel costs.** The jobs in hand on the reserve fail when the tunnel drops
+  (their database connection goes with it): their calls are marked cut off and asked again,
+  and a production that has started too many times is held until `requeue_held`. A question
+  is seconds; a book job can be an hour of a plan. The owner took that risk for the
+  processors. The tunnel is restarted by systemd and the workers reconnect by themselves.
 - **The tunnel.** `almonium-studio-reserve-tunnel.service` on the reserve host keeps an SSH
   connection to the live host that puts its RabbitMQ and PgBouncer on the reserve's own
   loopback (`studio.shared.reserve.broker_port`, `.db_port`). Its key
@@ -699,10 +718,12 @@ meaning a book sentence shows) are limited by them, not by the plans. A host nam
   way did not harm the live host's. Google's
   (`agy`) is the exception and may be copied. The accounts are the same as the live host's, so
   the reserve adds processors, not allowance.
-- **How many.** `studio.shared.reserve.ask_places` in `ansible/vars/apps/studio/vars.yaml`
-  (16); 0 removes the container and leaves the tunnel. The container has a quarter of the
-  processor share of everything else on that host, so the site, the backend and the
-  dictionary go first.
+- **How many.** `studio.shared.reserve.ask_places` (20 since 25 December 2026, 16 the evening
+  before) and `.plan_places` (6) in `ansible/vars/apps/studio/vars.yaml`; 0 removes that
+  worker, a book job in hand first being finished, and leaves the tunnel. The containers have
+  a quarter of the processor share of everything else on that host, so the site, the backend
+  and the dictionary go first. If that host's load stands above 6 or the site slows, take
+  `plan_places` down first.
 - **How it is released.** `ansible/tasks/studio-reserve.yaml`, included by the studio's
   playbook: every release of the studio brings the reserve to the same image afterwards, and
   a reserve that cannot be reached does not fail the release. To change the number of places
@@ -711,7 +732,9 @@ meaning a book sentence shows) are limited by them, not by the plans. A host nam
   (`docker inspect <web container> --format '{{.Config.Image}}'` on the live host).
 - **To stop it at once:** `docker stop almonium_studio_asks_reserve_prod` on the reserve host
   (it finishes the questions in hand, five minutes at most); the questions stay with the live
-  host's own workers. Set `ask_places` to 0 to keep it off.
+  host's own workers. Set `ask_places` to 0 to keep it off. For book jobs,
+  `docker stop --time 21600 <newest almonium_studio_plans_reserve_prod_r…>` lets the jobs in
+  hand finish; `plan_places` 0 keeps it off.
 
 ## Moving to a new server
 

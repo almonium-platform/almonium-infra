@@ -64,19 +64,31 @@ shared:
   # memory_limits.asks_live. The worker takes a new number at the next studio deploy, the
   # program when "Set Up Lexicon Workspace" restarts it.
   live_ask_places: 3
-  # The reserve (group_vars, studio_reserve_hosts): question workers on a host that is not
-  # the studio's, for the live studio's `asks` queue. `ask_places` is how many answer at once
-  # there; 0 stops and removes the container at the next release or reserve-only run (the
-  # studio's "Prod Pipeline", reserve_only). 16 at the owner's word on 24 December 2026, on a
-  # host whose other work then took about one of its four cores. A place is 0.14 GB. The
-  # container gets a quarter of the others' share of a busy processor, so the site, the
-  # backend and the dictionary go first. The two ports are where the tunnel to the live host
-  # listens on the reserve host's own loopback (its own PgBouncer and RabbitMQ have the usual
-  # ones).
+  # The reserve (group_vars, studio_reserve_hosts): workers on a host that is not the
+  # studio's, for the live studio's `asks` and `plans` queues. `ask_places` is how many
+  # questions are answered at once there and `plan_places` how many book jobs; 0 stops and
+  # removes that worker at the next release or reserve-only run (the studio's "Prod Pipeline",
+  # reserve_only; a book job in hand is finished first). 16 question places at the owner's
+  # word on 24 December 2026, on a host whose other work then took about one of its four
+  # cores; 20 and book jobs too the same night ("book jobs on old server too, increase
+  # reserve capacity to 20"), when the studio's own host stood at a load of 7 to 19 with its
+  # places full and this one at 1 with 13 GB free. Six book places is this file's choice, not
+  # the owner's number: half the live host's, 26 calls at once with the questions. A question
+  # place is 0.14 GB and a book place 0.17 GB. The containers get a quarter of the others'
+  # share of a busy processor, so the site, the backend and the dictionary go first.
+  # `consumer_priority`: the queue gives a job to the reserve's workers first while one has a
+  # free place and to the live host's own when they are all busy (the studio's
+  # QUEUE_CONSUMER_PRIORITY; RabbitMQ's consumer priority); 0 shares evenly by free places,
+  # which left the live host with three jobs in five. The two ports are where the tunnel to
+  # the live host listens on the reserve host's own loopback (its own PgBouncer and RabbitMQ
+  # have the usual ones).
   reserve:
-    ask_places: 16
+    ask_places: 20
+    plan_places: 6
     memory_limit: "4g"
+    plans_memory_limit: "3g"
     cpu_shares: 256
+    consumer_priority: 10
     db_port: "56432"
     broker_port: "56720"
 

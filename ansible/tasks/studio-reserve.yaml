@@ -1,4 +1,4 @@
-# The reserve: question workers on a host that is not the studio's (group_vars,
+# The reserve: question and book-job workers on a host that is not the studio's (group_vars,
 # studio_reserve_hosts). Included by playbook-deploy-almonium-studio.yaml while it runs for
 # the live host, once for each reserve host (`reserve_group`); everything on the reserve host
 # is done by delegation, so the release's own --limit stays the live host.
@@ -6,8 +6,11 @@
 # What it sets up, each step safe to repeat:
 #   1. a key on the reserve host that the live host accepts for two forwarded ports only;
 #   2. a tunnel kept open by systemd: the live queue and database on the reserve's loopback;
-#   3. one container of the release's image that takes the `asks` queue through it.
-# With studio.shared.reserve.ask_places at 0 the container is removed and the tunnel stays.
+#   3. one container of the release's image that takes the `asks` queue through it;
+#   4. this release's container for the `plans` queue, while the earlier one finishes the
+#      book job it has (the same rule as on the live host, in the playbook).
+# With studio.shared.reserve.ask_places or .plan_places at 0 that worker is removed (a book
+# job in hand is finished first) and the tunnel stays.
 - name: Name the reserve host and the live host
   ansible.builtin.set_fact:
     reserve_host: "{{ groups[reserve_group] | first }}"
@@ -15,6 +18,9 @@
     live_user: "{{ ansible_user | default('almonium') }}"
     reserve_project_dir: "/home/almonium/deploy_slots/almonium-studio_{{ deploy_environment }}/reserve"
     reserve_places: "{{ studio.shared.reserve.ask_places | int }}"
+    reserve_plan_places: "{{ studio.shared.reserve.plan_places | int }}"
+    # the release's own name when a release brought us here, a new one for a reserve-only run
+    reserve_release: "{{ plans_release | default('r' ~ now(utc=true).strftime('%Y%m%d%H%M%S')) }}"
 
 - name: Make the reserve's key, if it has none
   ansible.builtin.command:
@@ -116,7 +122,7 @@
     registry: ghcr.io
     username: "{{ deploy_gh_actor }}"
     password: "{{ deploy_gh_token }}"
-  when: reserve_places | int > 0
+  when: (reserve_places | int > 0) or (reserve_plan_places | int > 0)
   delegate_to: "{{ reserve_host }}"
 
 - name: Pull the release's image on the reserve
@@ -127,7 +133,7 @@
   retries: 3
   delay: 10
   until: reserve_pull is succeeded
-  when: reserve_places | int > 0
+  when: (reserve_places | int > 0) or (reserve_plan_places | int > 0)
   delegate_to: "{{ reserve_host }}"
 
 # A changed image or number of places replaces the container, which first finishes the
@@ -139,4 +145,68 @@
     services: ["asks_reserve"]
     state: "{{ 'present' if (reserve_places | int > 0) else 'absent' }}"
     pull: never
+  delegate_to: "{{ reserve_host }}"
+
+# Book jobs. A new container for each release, in a Compose project of its own, so that the
+# one before is left alone while it finishes: a job there is a chapter or a whole book, paid
+# for when it starts.
+- name: Start this release's book-job worker on the reserve
+  community.docker.docker_compose_v2:
+    project_src: "{{ reserve_project_dir }}"
+    project_name: "almonium-studio_{{ deploy_environment }}_reserve_plans_{{ reserve_release }}"
+    profiles: ["plans"]
+    services: ["plans_reserve"]
+    state: present
+    pull: never
+  when: reserve_plan_places | int > 0
+  delegate_to: "{{ reserve_host }}"
+
+# The playbook's rule for the live host's plans workers ("Find the earlier plans workers"),
+# for the reserve's: each earlier one is told to stop, takes nothing new and finishes what it
+# has; at most `plans_finishing_max` finish at a time, and past that the newest of them is
+# removed at once and its jobs go back to the queue. With no places every worker is earlier.
+- name: Find the reserve's earlier book-job workers
+  ansible.builtin.shell: |
+    set -eu
+    live="{{ ('almonium_studio_plans_reserve_' ~ deploy_environment ~ '_' ~ reserve_release) if (reserve_plan_places | int > 0) else '' }}"
+    finishing=0
+    untold=""
+    for name in $(docker ps --filter "name=^almonium_studio_plans_reserve_{{ deploy_environment }}_" \
+        --format '{% raw %}{{.CreatedAt}} {{.Names}}{% endraw %}' | sort | awk '{print $NF}'); do
+      [ "$name" = "$live" ] && continue
+      if pgrep -f "docker stop --time 21600 $name\$" >/dev/null; then
+        finishing=$((finishing + 1))
+      else
+        untold="$untold $name"
+      fi
+    done
+    finish=""
+    for name in $untold; do
+      if [ "$finishing" -lt {{ studio.shared.plans_finishing_max | int }} ]; then
+        finishing=$((finishing + 1))
+        finish="$finish $name"
+      else
+        docker rm --force "$name" >/dev/null
+        echo "cut off:$name"
+      fi
+    done
+    echo "finish:$finish"
+  register: reserve_earlier_plans
+  changed_when: "'cut off:' in reserve_earlier_plans.stdout"
+  delegate_to: "{{ reserve_host }}"
+
+- name: Let the reserve's earlier book-job workers finish their jobs, then remove them
+  ansible.builtin.shell: |
+    for name in {{ reserve_plans_to_finish | join(' ') }}; do
+      ( docker stop --time 21600 "$name"; docker rm "$name" ) &
+    done
+    wait
+  async: 22000
+  poll: 0
+  changed_when: true
+  vars:
+    reserve_plans_to_finish: >-
+      {{ (reserve_earlier_plans.stdout_lines | select('match', '^finish:') | first
+          | default('finish:')).split(':', 1)[1].split() }}
+  when: reserve_plans_to_finish | length > 0
   delegate_to: "{{ reserve_host }}"
