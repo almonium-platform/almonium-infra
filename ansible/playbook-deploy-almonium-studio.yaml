@@ -161,55 +161,11 @@
           ansible.builtin.fail:
             msg: "Studio HTTPS health did not confirm the target slot; prior routing was restored."
 
-    - name: Remove previous web container
-      community.docker.docker_container:
-        name: "almonium_studio_{{ deploy_environment }}_{{ previous_slot }}"
-        state: absent
-      when: previous_slot != deploy_slot
-
-    - name: Remove previous worker container
-      community.docker.docker_container:
-        name: "almonium_studio_worker_{{ deploy_environment }}_{{ previous_slot }}"
-        state: absent
-      when: previous_slot != deploy_slot
-
-    - name: Remove previous live container
-      community.docker.docker_container:
-        name: "almonium_studio_live_{{ deploy_environment }}_{{ previous_slot }}"
-        state: absent
-      when: previous_slot != deploy_slot
-
-    - name: Remove previous aligner container
-      community.docker.docker_container:
-        name: "almonium_studio_aligner_{{ deploy_environment }}_{{ previous_slot }}"
-        state: absent
-      when: previous_slot != deploy_slot
-
-    # The planner loop holds no work.
-    - name: Remove previous planner container
-      community.docker.docker_container:
-        name: "almonium_studio_planner_{{ deploy_environment }}_{{ previous_slot }}"
-        state: absent
-      when: previous_slot != deploy_slot
-
-    # A question is seconds; the container's own five-minute allowance covers the ones in hand.
-    - name: Remove previous asks container
-      community.docker.docker_container:
-        name: "almonium_studio_asks_{{ deploy_environment }}_{{ previous_slot }}"
-        state: absent
-        stop_timeout: 300
-      when: previous_slot != deploy_slot
-
-    - name: Remove previous live asks container
-      community.docker.docker_container:
-        name: "almonium_studio_asks_live_{{ deploy_environment }}_{{ previous_slot }}"
-        state: absent
-        stop_timeout: 300
-      when: previous_slot != deploy_slot
-
     # The plans worker runs the jobs that call a plan's CLI: a chapter, or a whole book, paid
-    # for when it starts. It is started once the new slot answers, so a release that fails
-    # leaves none behind, in a Compose project of its own (the template says why).
+    # for when it starts. It is started as soon as the new slot answers, so a release that
+    # fails leaves none behind, in a Compose project of its own (the template says why), and
+    # before the previous slot is taken down: its question workers get five minutes each to
+    # finish, and the earlier plans workers should stop taking jobs before that, not after.
     - name: Start this release's plans worker
       community.docker.docker_compose_v2:
         project_src: "/home/almonium/deploy_slots/{{ docker_compose_project_name }}/{{ deploy_slot }}"
@@ -271,6 +227,52 @@
           {{ (earlier_plans_workers.stdout_lines | select('match', '^finish:') | first
               | default('finish:')).split(':', 1)[1].split() }}
       when: earlier_plans_to_finish | length > 0
+
+    - name: Remove previous web container
+      community.docker.docker_container:
+        name: "almonium_studio_{{ deploy_environment }}_{{ previous_slot }}"
+        state: absent
+      when: previous_slot != deploy_slot
+
+    - name: Remove previous worker container
+      community.docker.docker_container:
+        name: "almonium_studio_worker_{{ deploy_environment }}_{{ previous_slot }}"
+        state: absent
+      when: previous_slot != deploy_slot
+
+    - name: Remove previous live container
+      community.docker.docker_container:
+        name: "almonium_studio_live_{{ deploy_environment }}_{{ previous_slot }}"
+        state: absent
+      when: previous_slot != deploy_slot
+
+    - name: Remove previous aligner container
+      community.docker.docker_container:
+        name: "almonium_studio_aligner_{{ deploy_environment }}_{{ previous_slot }}"
+        state: absent
+      when: previous_slot != deploy_slot
+
+    # The planner loop holds no work.
+    - name: Remove previous planner container
+      community.docker.docker_container:
+        name: "almonium_studio_planner_{{ deploy_environment }}_{{ previous_slot }}"
+        state: absent
+      when: previous_slot != deploy_slot
+
+    # A question is seconds; the container's own five-minute allowance covers the ones in hand.
+    - name: Remove previous asks container
+      community.docker.docker_container:
+        name: "almonium_studio_asks_{{ deploy_environment }}_{{ previous_slot }}"
+        state: absent
+        stop_timeout: 300
+      when: previous_slot != deploy_slot
+
+    - name: Remove previous live asks container
+      community.docker.docker_container:
+        name: "almonium_studio_asks_live_{{ deploy_environment }}_{{ previous_slot }}"
+        state: absent
+        stop_timeout: 300
+      when: previous_slot != deploy_slot
 
     - name: Remove previous sync container
       community.docker.docker_container:
