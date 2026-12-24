@@ -37,6 +37,13 @@ unmanaged, for the owner to drop.
 Shared services are deliberately shared by projects, with separate PostgreSQL
 databases/users and RabbitMQ vhosts/users per application environment.
 
+There are two hosts since 24 December 2026. Everything in the table runs on the first,
+`almonium` (`ssh oci`), except Almonium Studio, which has the second, `andromeda`
+(`ssh almonium@130.61.85.26`), to itself: its PostgreSQL, PgBouncer, RabbitMQ and Traefik,
+its containers, the plan sign-ins and the dictionary writers' workspace. The studio's
+workers kept the first host at a load of 30 on four cores; the two talk over the public
+names and HTTPS ("More than one host", "Moving the studio to another host").
+
 ## Layout
 
 ```text
@@ -727,15 +734,20 @@ they cannot be joined: what one host asks the other goes over the public names a
 6. Point DNS at the new host, check the sites, and only then stop the old one. Two hosts must
    not run the backup of the same databases or the dictionary's timers at once.
 
-Steps 1 to 3 and the restore were rehearsed on an empty server on 24 December 2026
-(andromeda, for the studio alone); what that found is fixed in the roles. The other
-applications have not been moved yet.
+Steps 1 to 3 were first run on an empty server on 24 December 2026 (andromeda), and the
+studio alone was moved there that day; what that found is fixed in the roles, and its own
+order, which also carries the queue, is the next section. The other applications have not
+been moved.
 
 ## Moving the studio to another host
 
 The studio, its database, its queue and the dictionary's writers move together; the backend
-and the dictionary service stay where they are and are reached over HTTPS. Rehearsed up to
-the switch on 24 December 2026, from almonium to andromeda.
+and the dictionary service stay where they are and are reached over HTTPS. Done on
+24 December 2026, from almonium to andromeda: the studio was away for 17 minutes
+(17:08 to 17:25 UTC) and nothing queued was lost.
+
+The two hosts cannot log in to each other, so everything that goes from one to the other is
+piped through the machine the move is run from (`ssh old '...' | ssh new '...'`).
 
 ### Days before: prepare the new host
 
@@ -746,72 +758,107 @@ Nothing on the old host changes, and the studio keeps working there.
    Workflow "Deploy Traefik" with the host named: it asks for the certificate over DNS, so
    it has one before any name points at the host.
 3. Restore the newest snapshot of the old host and load the studio's database, to have a
-   copy to look at (commands below). Measured: 6.6 GB from the bucket in 74 seconds,
-   `pg_restore -j 4` in 7 minutes.
+   copy to look at ("PostgreSQL backups"). Measured: 6.6 GB from the bucket in 74 seconds.
 4. The studio's "Prod Pipeline", run by hand with the new host: the web container alone, on
    the restored copy. It answers under the public name on the host itself
-   (`curl --resolve studio.almonium.com:443:127.0.0.1 https://studio.almonium.com/health/`).
-5. "Set Up Lexicon Workspace" and "Deploy Monitoring" with the host named. The first builds
-   the Wiktionary index (most of an hour) and starts no timer.
-6. Register the workspace's new key (`~/.ssh/lexicon_data_key.pub` on the new host) as a
-   write deploy key of `almonium-lexicon-data`, and run the workspace workflow again: it
-   stops at "Fetch the entries repository" until the key is there.
-7. Copy the programs and sign-ins of Codex, Claude and Gemini
-   (`~/.local/share/almonium-factory-pilot`, `~/.local/bin`, `~/.local/share/claude`), or
-   sign in again on the new host.
+   (`curl --resolve studio.almonium.com:443:127.0.0.1 https://studio.almonium.com/healthz/`).
+5. "Deploy Monitoring" and "Set Up Lexicon Workspace" with the host named. The second builds
+   the Wiktionary index and starts no timer. It makes the host's key for the entries
+   repository (`~/.ssh/lexicon_data_key.pub`); register it as a write deploy key of
+   `almonium-lexicon-data` and run the workflow again.
+6. Copy the programs of Claude and Gemini (`~/.local/bin`, `~/.local/share/claude`). The
+   sign-ins are copied at the switch, after the old host's workers stopped, so that no token
+   is renewed in two places.
+
+Do not point DNS at the new host before the switch: the backend reads books from the public
+name, so readers get the restored copy from that moment.
 
 ### The switch
 
-The studio is away for about 25 minutes: 12 for the last backup, 2 for the restore, 7 for
-the load, the rest for the release.
+Agree a time with whoever else works on the studio: no push to its repository or this one,
+and no job started by hand, until it is over.
 
 1. Stop whatever asks the old host from outside: a laptop's question worker
    (`systemctl --user stop almonium-asks-laptop`, then `almonium-asks-tunnel`).
-2. On the old host, stop the dictionary's timers and let what runs finish, then send its
-   entries to GitHub one last time:
+2. On the old host, stop the dictionary's timers and what they started:
 
    ```bash
-   sudo systemctl disable --now 'almonium-lexicon-*.timer' almonium-lexicon-wanted.service
-   systemctl list-units 'almonium-lexicon-*' --state=running   # wait until none
-   sudo systemctl start almonium-lexicon-data-sync.service
+   sudo systemctl disable --now almonium-lexicon-{writers,data-sync,publish,repair,books,status}.timer \
+     almonium-lexicon-wanted.service
+   sudo systemctl stop almonium-lexicon-publish.service almonium-lexicon-repair.service \
+     almonium-lexicon-writers.service 'almonium-lexicon-writer@*.service'
    ```
 
-3. On the old host, stop the studio. The plans workers finish the calls they have (up to
-   six hours each; look at what they hold first and choose a quiet hour):
+   Let a running `almonium-lexicon-data-sync.service` end; its push need not succeed, the
+   folder is copied whole in step 9.
+3. On the old host, stop every studio container but the web one (`almonium_studio_prod_<slot>`).
+   The question workers finish the calls they hold; a plans job runs for hours, so waiting
+   for it gains nothing: it is given back to the queue and goes on from what it had finished.
 
    ```bash
-   docker ps --format '{{.Names}}' | grep '^almonium_studio_' | grep -v '_plans_' | xargs docker stop
-   docker ps --format '{{.Names}}' | grep '^almonium_studio_plans_' | xargs -r docker stop --time 21600
+   web=$(docker ps --format '{{.Names}}' | grep -E '^almonium_studio_prod_(blue|green)$')
+   all=$(docker ps --format '{{.Names}}' | grep '^almonium_studio_' | grep -v -x "$web")
+   docker stop --time 20 $(echo "$all" | grep planner)
+   docker stop --time 330 $(echo "$all" | grep _asks_) &
+   docker stop --time 60 $(echo "$all" | grep -E '_(worker|live|sync|aligner)_|_plans_' | grep -v asks) &
+   wait
    ```
 
-4. On the old host: `sudo systemctl start db-backup.service` (the last backup).
-5. On the new host, restore it and load it over the copy:
+4. Carry the queue. The jobs that wait are messages in the old host's RabbitMQ and are in
+   no dump; a job the database calls "queued" whose message is gone waits for ever. With no
+   consumer left, copy them out through the web container (they stay in the old queue too):
 
    ```bash
-   sudo systemd-run --quiet --wait --collect --pipe --property=EnvironmentFile=/etc/db-backup.env \
-     sh -c 'export RESTIC_REPOSITORY=b2:oci-db-backup:almonium-postgres; restic restore latest \
-       --target /opt/db/restore --include "/opt/db/backups/almonium_studio_*.dump" \
-       --include /home/almonium/studio/prod/media'
-   sudo rsync -a --delete /opt/db/restore/home/almonium/studio/prod/media/ /home/almonium/studio/prod/media/
-   docker stop $(docker ps --format '{{.Names}}' | grep '^almonium_studio_')
-   docker exec postgres psql -U postgres -c 'DROP DATABASE almonium_studio WITH (FORCE)' \
-     -c 'CREATE DATABASE almonium_studio OWNER almonium_studio_prod'
-   sudo sh -c 'mv /opt/db/restore/opt/db/backups/almonium_studio_*.dump /opt/db/backups/moved.dump'
+   queues=$(docker exec rabbitmq rabbitmqctl -q list_queues -p /almonium_studio_prod name messages \
+     | grep -v 'celeryev\|pidbox\|^name' | awk '$2>0 {print $1}' | paste -sd,)
+   docker exec -i -e MOVE_QUEUES=$queues $web python manage.py shell < ansible/files/studio-move/queue_out.py
+   docker cp $web:/tmp/queue.dump /tmp/queue.dump     # then carry the file to the new host
+   ```
+
+5. Stop the web container, then send the database straight across (8.1 GB in 3.5 minutes;
+   the nightly backup would take 12):
+
+   ```bash
+   ssh old 'bash -o pipefail -c "docker exec postgres pg_dump -U postgres -Fc -Z0 almonium_studio | gzip -1"' \
+     | ssh new 'bash -o pipefail -c "gunzip | sudo tee /opt/db/backups/moved.dump > /dev/null"'
+   ```
+
+   Meanwhile copy `/home/almonium/studio/prod/media`, the sign-ins
+   (`~/.local/share/almonium-factory-pilot`) and `~/.gemini`, `~/.codex`, `~/.claude`,
+   `~/.config/antigravity` with `tar` through the same kind of pipe.
+6. On the new host, stop the standby, delete the queues of its vhost (the standby may have
+   queued something), and load the dump over the copy (9 minutes):
+
+   ```bash
+   docker exec postgres psql -U postgres -v ON_ERROR_STOP=1 \
+     -c 'DROP DATABASE almonium_studio WITH (FORCE)' \
+     -c 'CREATE DATABASE almonium_studio OWNER almonium_studio_prod' \
+     -c 'REVOKE ALL ON DATABASE almonium_studio FROM PUBLIC' \
+     -c 'CREATE ROLE studio_reader LOGIN'      # the dump grants to it; skip if it exists
    docker exec postgres pg_restore -U postgres -d almonium_studio -j 4 /backups/moved.dump
-   sudo rm -rf /opt/db/restore /opt/db/backups/moved.dump
    ```
 
-6. Copy the workspace's own notes from the old host to the new one: `publish-state.json`,
-   `spellings-state.json` and `suggestions-state.json` in `/home/almonium/lexicon/data`.
-7. Here, set `studio_live_host` to the new host and push. In the studio's repository, make
-   the new host the default of its release workflows and push: that release starts the
-   whole studio on the new host.
-8. "Set Up Lexicon Workspace" with the new host (the timers start now), and "Deploy
-   Monitoring" for both hosts (the plan metrics move).
-9. Point `studio.almonium.com` at the new host (Porkbun). Until the record is seen
-   everywhere, readers of the old address get the old host's Traefik, which has no studio
-   behind it any more.
-10. A laptop's question worker: point `ASKS_HOST` at the new host and start it again.
+   Compare a few counts with the old host before going on, then delete the dump.
+7. Here, set `studio_live_host` to the new host and push. Run the studio's "Prod Pipeline"
+   by hand with the new host and the image digest the old host ran
+   (`docker inspect <web> --format '{{.Config.Image}}'`): no build, the whole studio is up
+   two minutes later.
+8. Put the carried jobs into the new queue, once the workers there have declared it:
+
+   ```bash
+   docker cp /tmp/queue.dump almonium_studio_prod_<slot>:/tmp/queue.dump
+   docker exec -i almonium_studio_prod_<slot> python manage.py shell < ansible/files/studio-move/queue_in.py
+   ```
+
+9. Copy `data`, `almonium-lexicon-data` and `writers` of `/home/almonium/lexicon` whole, over
+   what the workspace playbook cloned (move that aside first). 1.4 million files took
+   17 minutes, and git reads every one of them once afterwards (25 minutes; run
+   `git status` there and wait for it). Then "Set Up Lexicon Workspace" for the new host:
+   the timers start now. "Deploy Monitoring" for both hosts (the plan metrics move), and
+   "Install Studio diagnostics reader".
+10. Make the new host the default of the studio's release workflows and of the workflows
+    here that name a host, so that a push goes there.
+11. A laptop's question worker: point `ASKS_HOST` at the new host and start it again.
 
 ### Afterwards, on the old host
 
