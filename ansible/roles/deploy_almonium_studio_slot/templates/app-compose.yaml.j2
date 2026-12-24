@@ -125,7 +125,8 @@ services:
   asks_reserve:
     image: "{{ deploy_image_reference }}"
     container_name: "almonium_studio_asks_reserve_{{ deploy_environment }}"
-    user: {{ plans_user | to_json }}
+    # the owner of the sign-ins on this host, which is not the live host's number
+    user: {{ reserve_user | to_json }}
     command:
       - celery
       - -A
@@ -164,7 +165,8 @@ services:
     image: "{{ deploy_image_reference }}"
     container_name: "almonium_studio_plans_reserve_{{ deploy_environment }}_{{ reserve_release }}"
     profiles: ["plans"]
-    user: {{ plans_user | to_json }}
+    # the owner of the sign-ins on this host, which is not the live host's number
+    user: {{ reserve_user | to_json }}
     command:
       - celery
       - -A

@@ -96,6 +96,25 @@
   check_mode: false
   delegate_to: "{{ reserve_host }}"
 
+# A fact of its own, not `plans_user`: in a release the playbook has already set that one to
+# the live host's number, and a fact outranks a task's vars. The release of 25 December 2026
+# (22:37 UTC), the first after the reserve was built, so ran the reserve's workers as
+# andromeda's account, which cannot read this host's sign-ins: every call there answered
+# "Not logged in" for thirteen minutes.
+- name: Name the user the reserve's containers run as
+  ansible.builtin.set_fact:
+    reserve_user: "{{ reserve_owner_id.stdout | trim }}:{{ app_cfg.plans.group }}"
+
+# Stop before anything is started if that account is not the owner of the sign-ins here.
+- name: Check that this user owns the sign-ins on the reserve
+  ansible.builtin.stat:
+    path: "{{ app_cfg.plans.home }}"
+  register: reserve_sign_ins
+  failed_when: >-
+    not reserve_sign_ins.stat.exists
+    or (reserve_sign_ins.stat.uid | string) != (reserve_owner_id.stdout | trim)
+  delegate_to: "{{ reserve_host }}"
+
 - name: Ensure the reserve's Compose folder exists
   ansible.builtin.file:
     path: "{{ reserve_project_dir }}"
@@ -113,7 +132,6 @@
     mode: "0600"
   vars:
     studio_reserve_render: true
-    plans_user: "{{ reserve_owner_id.stdout | trim }}:{{ app_cfg.plans.group }}"
   become: true
   delegate_to: "{{ reserve_host }}"
 
