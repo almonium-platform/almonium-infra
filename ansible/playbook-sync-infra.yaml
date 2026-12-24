@@ -1,5 +1,6 @@
 - name: Sync infra repository
-  hosts: almonium
+  # the first host unless another group of the inventory is named: -e target_host=andromeda
+  hosts: "{{ target_host | default('almonium') }}"
 
   tasks:
     - name: Update infra repository

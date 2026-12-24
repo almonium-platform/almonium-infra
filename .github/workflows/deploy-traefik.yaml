@@ -2,6 +2,14 @@ name: Deploy Traefik Proxy
 
 on:
   workflow_dispatch:
+    inputs:
+      host:
+        description: "The host whose Traefik to deploy (a push deploys almonium's)"
+        type: choice
+        options:
+          - almonium
+          - andromeda
+        default: almonium
   push:
     branches: [ main ]
     paths:
@@ -16,10 +24,12 @@ jobs:
       - name: Deploy Traefik
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1
         with:
-          host: ${{ secrets.CLOUD_HOST }}
-          username: ${{ secrets.CLOUD_USERNAME }}
+          # almonium's address is a secret of this repository; andromeda's is the one the
+          # inventory names (ansible/inventory/hosts.ini), with the fingerprint of its host key.
+          host: ${{ inputs.host == 'andromeda' && '130.61.85.26' || secrets.CLOUD_HOST }}
+          username: ${{ inputs.host == 'andromeda' && 'almonium' || secrets.CLOUD_USERNAME }}
           key: ${{ secrets.CLOUD_KEY }}
-          fingerprint: ${{ secrets.CLOUD_HOST_FINGERPRINT }}
+          fingerprint: ${{ inputs.host == 'andromeda' && 'SHA256:HXAvqJW+TE5ve0kvKKOWVxoYdeeNa3DpqKMx5M6DNDw' || secrets.CLOUD_HOST_FINGERPRINT }}
           script: |
             set -euo pipefail
 
@@ -30,7 +40,11 @@ jobs:
             cd /home/almonium/infra/traefik
             mkdir -p /home/almonium/traefik_dynamic
             # Routes that belong to no single service; Traefik reloads them by itself.
-            install -m 644 dynamic/*.yaml /home/almonium/traefik_dynamic/
+            # almonium's are in dynamic/, another host's in dynamic-<host>/ when it has any.
+            routes="${{ inputs.host == 'andromeda' && 'dynamic-andromeda' || 'dynamic' }}"
+            if ls "$routes"/*.yaml >/dev/null 2>&1; then
+              install -m 644 "$routes"/*.yaml /home/almonium/traefik_dynamic/
+            fi
             
             export SHELL_PORKBUN_API_KEY="${{ secrets.PORKBUN_API_KEY }}"
             export SHELL_PORKBUN_SECRET_KEY="${{ secrets.PORKBUN_SECRET_KEY }}"
