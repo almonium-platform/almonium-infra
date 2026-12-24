@@ -5,6 +5,8 @@
 #   (signed out, the program gone, the planner container down) leaves no reading, so its age grows;
 # - how long the oldest word a reader asked the dictionary for has waited for its writer.
 # Alloy reads the file (textfile collector), as it does db_backup.prom.
+# Each part is read on the host that has its database: the plans where the studio does its
+# work (`studio_live_host`), the readers' words where the dictionary service is.
 set -euo pipefail
 
 metrics_file=/var/lib/node-exporter-textfile/almonium_ai.prom
@@ -15,6 +17,10 @@ query() {
   docker exec postgres psql -U postgres -d "$1" -AtF ' ' -v ON_ERROR_STOP=1 -c "$2"
 }
 
+{% set this_host = group_names | first %}
+{% set has_plans = this_host == studio_live_host %}
+{% set has_words = this_host in app_hosts.almonium_lexicon %}
+{% if has_plans %}
 plans="$(query {{ studio.deployments.prod.db.name }} "
   select r.provider, r.account,
          extract(epoch from max(r.created_at))::bigint,
@@ -26,12 +32,16 @@ plans="$(query {{ studio.deployments.prod.db.name }} "
     and not exists (select 1 from catalog_planaccount a
                     where a.provider = r.provider and a.account = r.account and a.archived)
   group by 1, 2")"
+{% endif %}
 
+{% if has_words %}
 waiting="$(query {{ lexicon.db.name }} "
   select count(*), coalesce(extract(epoch from now() - min(first_asked_at))::bigint, 0)
   from lexicon.wanted_word where state in ('waiting', 'writing')")"
+{% endif %}
 
 {
+{% if has_plans %}
   echo '# HELP almonium_ai_plan_meter_read_timestamp_seconds When the studio last read this plan account'"'"'s meter.'
   echo '# TYPE almonium_ai_plan_meter_read_timestamp_seconds gauge'
   echo '# HELP almonium_ai_plan_week_used_percent Share of the plan account'"'"'s week used at its last reading.'
@@ -45,6 +55,8 @@ waiting="$(query {{ lexicon.db.name }} "
     echo "almonium_ai_plan_week_used_percent$labels ${week:-0}"
     echo "almonium_ai_plan_paused$labels $paused"
   done <<<"$plans"
+{% endif %}
+{% if has_words %}
   read -r count oldest <<<"$waiting"
   echo '# HELP almonium_wanted_words_waiting Words readers asked the dictionary for that are not written yet.'
   echo '# TYPE almonium_wanted_words_waiting gauge'
@@ -52,6 +64,7 @@ waiting="$(query {{ lexicon.db.name }} "
   echo '# HELP almonium_wanted_word_oldest_waiting_seconds How long the oldest of them has waited.'
   echo '# TYPE almonium_wanted_word_oldest_waiting_seconds gauge'
   echo "almonium_wanted_word_oldest_waiting_seconds $oldest"
+{% endif %}
   echo '# HELP almonium_ai_metrics_written_timestamp_seconds When this file was last written.'
   echo '# TYPE almonium_ai_metrics_written_timestamp_seconds gauge'
   echo "almonium_ai_metrics_written_timestamp_seconds $(date +%s)"

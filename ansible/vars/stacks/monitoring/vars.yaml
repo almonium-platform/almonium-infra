@@ -1,7 +1,11 @@
 # Grafana Cloud stack "almonium" (https://almonium.grafana.net), region prod-eu-west-2.
 # The instance IDs are the basic-auth usernames; the token in the vault is the password.
 monitoring_alloy_image: "grafana/alloy:v1.20.1"
-monitoring_host_label: "almonium-oci"
+# The `host` label of everything a host sends. Each host of the inventory that runs Alloy has
+# its own; alerts and the dashboard tell the hosts apart by it.
+monitoring_host_labels:
+  almonium: "almonium-oci"
+  andromeda: "andromeda-oci"
 monitoring_grafana_cloud:
   prometheus:
     url: "https://prometheus-prod-65-prod-eu-west-2.grafana.net/api/prom/push"

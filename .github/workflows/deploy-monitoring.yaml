@@ -2,6 +2,12 @@ name: Deploy Monitoring
 
 on:
   workflow_dispatch:
+    inputs:
+      host:
+        description: "The host (inventory group) to set monitoring up on"
+        type: choice
+        options: [almonium, andromeda]
+        default: almonium
   push:
     branches: [ main ]
     paths:
@@ -24,9 +30,15 @@ jobs:
           playbook: playbook-deploy-monitoring.yaml
           directory: ansible
           key: ${{ secrets.CLOUD_KEY }}
-          known_hosts: ${{ secrets.CLOUD_KNOWN_HOSTS }}
+          # the first host's keys are a secret; andromeda's are public keys and are named here
+          known_hosts: |
+            ${{ secrets.CLOUD_KNOWN_HOSTS }}
+            130.61.85.26 ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBLrojJpN0RSbYrJJ4H4KchUmLoPjTYmgBvqpUwPrddCnV20TFG5B1SFFNqYlq7xnwqsUkrgMOO3gPHrrVgpMKT0=
+            130.61.85.26 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINGCNGcw1J+4NW6zOBB031NoEnea6eMpgZoj1l9r5yMD
+            130.61.85.26 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCqma91et59reDddAcn0Fc89gnrNEne7HooqDo4UYI5RP2Bvdi2BiagyLZt+q7uTdAa1+sJ9uz3+u4c5rLNJ3mNIdUv+kIFwWYcCxW6ucU1ZYmLYvDF7pzqS0VRjJbkPY9OzNRHqaXy5WAmylRwSOp4Pd1wpwBLtakDi0iT2/Y60w2GZ3u8Jx3krgXVEXfv7JpW0stbzM3fVfhsxRvueCoJ3QU6yN6iHypgJ4Edz4HQqED8cKV/b/9XxEqF8Yr7DtGyON6VHFqPMvN6ZA/JLxR6RSud/rLvkYQ87Mu/UM3cDQ7YSe92H5YIu9DKv6mR4GLCu51QwC/qG3xquOl46+a+bTSE5k/u24ndojpl2iToV1d9AOP2x5nQ5TC9sio3RWpJNsDpFf/WhzNkIiSp5wyqbroJcYcFADT29jaTYV5S6gbxmaWFVThpte+ECY0cVMUViGxOFjrxpvM3HsgX8vj7g1rr/HD2ges0v+Ur5Yrrl8ckzBNCpUIWICLjJ+jkM7M=
           vault_password: ${{ secrets.ANSIBLE_VAULT_PASSWORD_MONITORING }}
           options: |
             -i inventory/hosts.ini
-            --limit almonium
+            --limit ${{ inputs.host || 'almonium' }}
+            --extra-vars target_host=${{ inputs.host || 'almonium' }}
             -e ansible_python_interpreter=/usr/bin/python3

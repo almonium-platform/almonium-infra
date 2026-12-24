@@ -2,6 +2,10 @@
   ansible.builtin.include_vars:
     file: "{{ playbook_dir }}/vars/stacks/monitoring/vars.yaml"
 
+- name: Take this host's label
+  ansible.builtin.set_fact:
+    monitoring_host_label: "{{ monitoring_host_labels[group_names | first] }}"
+
 - name: Load Almonium app vars
   ansible.builtin.include_vars:
     name: almonium
