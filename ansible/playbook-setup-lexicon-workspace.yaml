@@ -97,6 +97,16 @@
       async: 5400
       poll: 30
 
+    # The Wiktionary written in German, 320 MB: the English one lacks many German words and forms.
+    # Only the nightly list of the books' words reads it (the studio's lexicon/book_list.py).
+    - name: Build the index of the German Wiktionary when there is none
+      ansible.builtin.command:
+        cmd: nice -n 19 {{ lexicon_home }}/venv/bin/python lexicon/native_index.py
+        chdir: "{{ lexicon_home }}/almonium-studio"
+        creates: "{{ lexicon_home }}/data/wiktionary/de.native.tsv"
+      async: 3600
+      poll: 30
+
     # The written entries are the private repository almonium-lexicon-data: its git directory is
     # beside the scripts' checkout and its work tree is data/out, the layout lexicon_data_sync.py
     # expects. Every machine that writes pushes there and takes in what the others pushed, so a
@@ -184,6 +194,8 @@
         - almonium-lexicon-status.service
         - almonium-lexicon-status.timer
         - almonium-lexicon-wanted.service
+        - almonium-lexicon-books.service
+        - almonium-lexicon-books.timer
       become: true
 
     - name: Have old Gemini sessions removed daily
@@ -251,6 +263,27 @@
     - name: Start the repair timer
       ansible.builtin.systemd:
         name: almonium-lexicon-repair.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+      become: true
+
+    # Every night the words our published books use and the dictionary has not are listed for the
+    # writers (the studio's lexicon/host/list-book-words). No model is called; a writer takes the
+    # list `books` only when one is set on it on the Entries page.
+    - name: Install the program that lists the words of our books
+      ansible.builtin.copy:
+        src: "{{ lexicon_home }}/almonium-studio/lexicon/host/list-book-words"
+        remote_src: true
+        dest: /usr/local/sbin/almonium-lexicon-list-book-words
+        owner: root
+        group: root
+        mode: "0755"
+      become: true
+
+    - name: Start the nightly list of our books' words
+      ansible.builtin.systemd:
+        name: almonium-lexicon-books.timer
         enabled: true
         state: started
         daemon_reload: true

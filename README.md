@@ -216,6 +216,12 @@ and publishes that one entry at once. The service hands out at most
 `WANTED_DAILY_ALLOWANCE` words a day (300 unless set on its container). Its log
 is `/home/almonium/lexicon/data/out/logs/wanted.log`.
 
+`almonium-lexicon-books.timer` runs the studio's `lexicon/host/list-book-words` every
+night at 01:30 UTC: it counts the spellings of the published books in production's
+studio container and writes the words without an entry to `lexicon/headwords/books-<lang>.json`
+in the host's checkout. No model is called. A writer takes them once one is set on the
+list `books` on the Entries page. `journalctl -u almonium-lexicon-books` has one line a language.
+
 Production's Entries page reads its totals from this host too:
 `almonium-lexicon-status.timer` runs the studio's `lexicon/lexicon_status.py` every
 quarter of an hour (no model is called), which writes
