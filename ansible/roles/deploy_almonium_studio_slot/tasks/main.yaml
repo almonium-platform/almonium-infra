@@ -79,17 +79,8 @@
     - "'already taken' not in superuser_result.stderr"
   no_log: true
 
-# A plans worker started before 24 December 2026 is one of its slot's containers and carries
-# the slot's name. Compose would wait out its six-hour stop allowance before recreating it,
-# so one still finishing in this slot is removed now; its job returns to the queue. Workers
-# started since are named for their release and are not the slot's (playbook: "Start this
-# release's plans worker"), so this finds nothing once two releases have run; delete it then.
-- name: Clear a plans worker of the old layout still finishing in the target slot
-  community.docker.docker_container:
-    name: "almonium_studio_plans_{{ deploy_environment }}_{{ deploy_slot }}"
-    state: absent
-    force_kill: true
-
+# The plans worker is not one of these: each release starts its own once the new slot answers
+# (playbook: "Start this release's plans worker"), and the profile keeps it out of this project.
 - name: Start web and worker services
   community.docker.docker_compose_v2:
     project_src: "/home/almonium/deploy_slots/{{ docker_compose_project_name }}/{{ deploy_slot }}"
