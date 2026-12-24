@@ -13,7 +13,7 @@ shared:
     live: "2g"
     sync: "2g"
     plans: "3g"
-    asks: "7g"
+    asks: "4g"
     asks_live: "3g"
     planner: "2g"
     aligner: "2560m"
@@ -30,7 +30,10 @@ shared:
   # Claude was asked at the same time as Codex. 20 was taken back before Claude's calls began:
   # a Codex call is some 0.1 GB and a Claude call 0.19 GB, and with deploys and the dictionary's
   # jobs running the host had 4.5 GB free and its swap half full. `memory_limits.asks` keeps a
-  # mistake here inside the container. Back to 8 and 4g if the host is short of memory.
+  # mistake here inside the container. Sixteen was too many all the same: with every other job
+  # of that afternoon the load stood at 50, a release could not stop its old containers in the
+  # 70 seconds it allows (14:04 UTC), both sets ran side by side, swap filled and the host
+  # stopped answering for ten minutes. Back to 8. What limits this host is its four cores.
   worker_places: 2
   plan_places: 4
   # How many earlier `plans` workers may be finishing their jobs at once. A release starts a
@@ -40,7 +43,7 @@ shared:
   # gigabyte with all four places busy (24 December 2026); a fourth is stopped at once and its
   # jobs go back to the queue, which is what every release did to the second one before.
   plans_finishing_max: 3
-  ask_places: 16
+  ask_places: 8
   # Readers' words written side by side when several are looked up together: the processes
   # the `asks_live` worker grows to, and the words the studio's lexicon/host/answer-wanted
   # takes at once (it reads LIVE_ASK_PLACES from the running container). The one number for
