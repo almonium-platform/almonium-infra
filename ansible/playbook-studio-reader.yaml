@@ -1,6 +1,8 @@
 # Separate from deploy-db so a diagnostic change never restarts the database.
 - name: Install the Studio diagnostics reader after catalogue migrations
-  hosts: almonium
+  # the host whose studio does the work (group_vars, studio_live_host; a play's hosts cannot
+  # read that variable, so the host is named here and in the workflow's --limit)
+  hosts: andromeda
   become: true
   gather_facts: false
   tasks:
