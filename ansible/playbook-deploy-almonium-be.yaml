@@ -141,6 +141,42 @@
         name: "almonium_{{ deploy_environment }}_{{ previous_slot }}"
       register: previous_slot_info
 
+    # A caller may have the new slot started early and hold the switch. The backend's pipeline
+    # starts production's slot while staging is being deployed and gives the go-ahead once
+    # staging is up, so production's start-up time is not added to the release. The command
+    # runs on the machine that runs this playbook: exit 0 means switch. Anything else removes
+    # the slot that was started and fails the deployment, with public traffic untouched.
+    - name: Hold the switch until the caller gives the go-ahead
+      when: deploy_go_ahead_command | default('') | length > 0
+      block:
+        - name: Wait for the caller's go-ahead
+          ansible.builtin.command:
+            cmd: "{{ deploy_go_ahead_command }}"
+          delegate_to: localhost
+          changed_when: false
+
+        - name: Check the waiting slot is still healthy
+          ansible.builtin.uri:
+            url: "http://127.0.0.1:{{ local_healthcheck_port }}{{ almonium.shared.context_path }}/actuator/health"
+            method: GET
+          register: waiting_health_check
+          until: waiting_health_check.json is defined and waiting_health_check.json.status == "UP"
+          retries: 5
+          delay: 2
+
+      rescue:
+        - name: Remove the slot that was started and is not switched to
+          community.docker.docker_container:
+            name: "almonium_{{ deploy_environment }}_{{ deploy_slot }}"
+            state: absent
+
+        - name: Fail the deployment that got no go-ahead
+          ansible.builtin.fail:
+            msg: >-
+              {{ deploy_environment }} was not switched to {{ deploy_slot }}: the caller gave no
+              go-ahead, or the slot stopped answering while it waited. The slot was removed and
+              {{ app_cfg.api_hostname }} still routes to the slot it routed to before.
+
     - name: Switch public traffic and verify the selected slot
       block:
         - name: Point the public router at the target slot

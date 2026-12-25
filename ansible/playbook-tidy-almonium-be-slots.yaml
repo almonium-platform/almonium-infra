@@ -1,0 +1,57 @@
+# Leaves one Almonium BE slot per environment: the one public traffic is routed to. The
+# backend's pipeline runs this when a deployment that had started its slot early (see
+# deploy_go_ahead_command in playbook-deploy-almonium-be.yaml) was cancelled or failed, so that
+# a second copy of the application is not left running beside the live one, taking queue
+# messages and running scheduled jobs. It also points the next deployment at the free slot,
+# which a deployment that died between the switch and its last step would not have done.
+- name: Remove the Almonium BE slot that public traffic is not routed to
+  hosts: almonium
+  gather_facts: false
+
+  vars:
+    infra_root: "/home/almonium/infra"
+
+  tasks:
+    - name: Validate deploy environment
+      ansible.builtin.assert:
+        that:
+          - deploy_environment in ["prod", "staging"]
+        fail_msg: "deploy_environment must be prod or staging"
+
+    - name: Read the public route
+      ansible.builtin.slurp:
+        src: "/home/almonium/traefik_dynamic/almonium-be-{{ deploy_environment }}.yaml"
+      register: route_file
+
+    - name: Find the routed slot
+      ansible.builtin.set_fact:
+        routed_slot: >-
+          {{ (route_file.content | b64decode
+              | regex_search('X-Almonium-Deploy-Slot: "(blue|green)"', '\1')
+              | default([''], true)) | first }}
+
+    - name: Refuse to guess when the route names no slot
+      ansible.builtin.assert:
+        that:
+          - routed_slot in ["blue", "green"]
+        fail_msg: "The route file of {{ deploy_environment }} names no slot; nothing was removed."
+
+    - name: Name the slot nothing is routed to
+      ansible.builtin.set_fact:
+        idle_slot: "{{ 'green' if routed_slot == 'blue' else 'blue' }}"
+
+    - name: Remove the slot nothing is routed to
+      community.docker.docker_container:
+        name: "almonium_{{ deploy_environment }}_{{ idle_slot }}"
+        state: absent
+
+    - name: Point the next deployment at the free slot
+      ansible.builtin.copy:
+        content: "{{ idle_slot }}"
+        dest: "{{ infra_root }}/.next_color_{{ deploy_environment }}"
+        mode: "0644"
+      become: true
+
+    - name: Summary
+      ansible.builtin.debug:
+        msg: "{{ deploy_environment }} is routed to {{ routed_slot }}; {{ idle_slot }} is free for the next deployment."

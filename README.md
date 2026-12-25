@@ -93,6 +93,17 @@ nginx-configs/          Shared frontend Nginx configuration
   credentials. Backend deployments use blue/green slots and a health check. If
   Docker on the host is managed by Snap, start it locally first with
   `sudo snap start docker`.
+- The Almonium backend's pipeline starts **production's new slot while staging
+  is being deployed** (since 25 December 2026) and switches production's
+  traffic once staging is up. It passes `deploy_go_ahead_command` to
+  `playbook-deploy-almonium-be.yaml`: with the new slot healthy, the playbook
+  runs that command on the machine it runs from and switches only when it
+  exits 0; otherwise it removes the slot it started and fails, and traffic
+  stays where it was. For up to two minutes production therefore runs two
+  copies of the application, and its database migrations run before staging
+  has proved them. `playbook-tidy-almonium-be-slots.yaml` removes whichever
+  slot traffic is not routed to; the pipeline runs it when such a deployment
+  was cancelled or failed.
 
 The GitHub workflows in this repository cover the shared stacks and personal
 services. The application deployment playbooks are kept here so application
