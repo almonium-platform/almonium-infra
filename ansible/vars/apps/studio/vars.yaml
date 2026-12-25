@@ -9,17 +9,23 @@ shared:
   # Each sits at about 0.2 GB (app) and 0.6 GB (the workers) when idle.
   memory_limits:
     app: "1g"
-    worker: "4g"
+    worker: "6g"
     live: "2g"
     sync: "2g"
     clock: "512m"
-    plans: "4g"
+    plans: "8g"
     asks: "6g"
     asks_live: "3g"
     planner: "2g"
-    aligner: "2560m"
-  # How many jobs of each kind run side by side when they queue up. Each container keeps one
-  # process while there is little to do and grows to its number, then shrinks again. Measured
+    aligner: "4g"
+  # The most jobs of each kind that may run side by side. Since 25 December 2026 these are
+  # caps and not the working numbers: each of these workers (PLACES_BY_LOAD in the Compose
+  # file; the studio's jobs/places.py) reads its server's processor and memory every fifteen
+  # seconds, opens a place while the processor is under 75% busy with 4 GB free, and closes
+  # places above 85% or under 3 GB, so the same numbers do for every server and nobody moves
+  # places by hand. A cap only keeps a mistake in that rule bounded; `memory_limits` and the
+  # reserve's limits are what the rule keeps a container under. What follows is how the
+  # numbers were set by hand before that, with what a place was measured to cost. Measured
   # 24 December 2026 on this host of 4 cores and 24 GB with 9 GB free: a place costs some
   # 0.2-0.3 GB (a running claude or codex 0.13-0.2 GB), a `worker` process with its language
   # models up to 1.9 GB. All of them full is some 4 GB more than one of each. A model call
@@ -53,9 +59,10 @@ shared:
   # finishing), while the first server, which lends its processors (`reserve` below), stood
   # at 2. The owner agreed to move places there instead of adding them: a third off this
   # host, and the reserve's book jobs 6 to 10. A book place measured 0.34 GB that night with
-  # every place at work, twice the figure above.
-  worker_places: 2
-  plan_places: 8
+  # every place at work, twice the figure above. At 13:52 that day it stood at 28 all the same,
+  # a release's second set of workers beside its own, with the first server at 6: hence the rule.
+  worker_places: 3
+  plan_places: 20
   # How many earlier `plans` workers may be finishing their jobs at once. A release starts a
   # new one and tells the one before to take nothing new and finish (playbook: "Let the
   # earlier plans workers finish"); a worker with a book in hand can take hours, and releases
@@ -64,7 +71,10 @@ shared:
   # jobs go back to the queue, which is what every release did to the second one before.
   # With `plan_places` 12 a finishing worker holds up to twelve jobs, some 1.6 GB.
   plans_finishing_max: 3
-  ask_places: 16
+  ask_places: 24
+  # Offline sentence alignment. A job is a quarter of a core and some 0.7 GB: the heavy part
+  # runs on a rented GPU.
+  align_places: 3
   # Readers' words written side by side when several are looked up together: the processes
   # the `asks_live` worker grows to, and the words the studio's lexicon/host/answer-wanted
   # takes at once (it reads LIVE_ASK_PLACES from the running container). The one number for
@@ -73,8 +83,9 @@ shared:
   # program when "Set Up Lexicon Workspace" restarts it.
   live_ask_places: 3
   # The reserve (group_vars, studio_reserve_hosts): workers on a host that is not the
-  # studio's, for the live studio's `asks` and `plans` queues. `ask_places` is how many
-  # questions are answered at once there and `plan_places` how many book jobs; 0 stops and
+  # studio's, for the live studio's `asks`, `plans` and `alignment` queues. `ask_places`,
+  # `plan_places` and `align_places` are the most of each at once, the same caps as the live
+  # host's, under the same rule (above); 0 stops and
   # removes that worker at the next release or reserve-only run (the studio's "Prod Pipeline",
   # reserve_only; a book job in hand is finished first). 16 question places at the owner's
   # word on 24 December 2026, on a host whose other work then took about one of its four
@@ -94,10 +105,12 @@ shared:
   # the live host listens on the reserve host's own loopback (its own PgBouncer and RabbitMQ
   # have the usual ones).
   reserve:
-    ask_places: 20
-    plan_places: 10
-    memory_limit: "4g"
-    plans_memory_limit: "5g"
+    ask_places: 24
+    plan_places: 20
+    align_places: 3
+    memory_limit: "6g"
+    plans_memory_limit: "8g"
+    align_memory_limit: "4g"
     cpu_shares: 256
     consumer_priority: 10
     db_port: "56432"

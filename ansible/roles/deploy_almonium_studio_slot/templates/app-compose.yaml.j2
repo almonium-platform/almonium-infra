@@ -1,4 +1,4 @@
-{# On a reserve host (tasks/studio-reserve.yaml) this file holds the reserve's two workers,
+{# On a reserve host (tasks/studio-reserve.yaml) this file holds the reserve's workers,
    which reach the live studio's database and queue through a tunnel on the host's own
    loopback. #}
 {% set reserve = studio_reserve_render | default(false) %}
@@ -114,6 +114,8 @@ x-studio-reserve-environment: &studio-reserve-environment
   CLAUDE_CONFIG_DIR: {{ (app_cfg.plans.home ~ '/claude-almo') | to_json }}
   DISABLE_AUTOUPDATER: "1"
   QUEUE_CONSUMER_PRIORITY: "{{ studio.shared.reserve.consumer_priority }}"
+  # its places follow this server's load, up to the number in its command (jobs/places.py)
+  PLACES_BY_LOAD: "true"
 
 {% endif %}
 services:
@@ -186,6 +188,37 @@ services:
     restart: unless-stopped
     mem_limit: {{ studio.shared.reserve.plans_memory_limit | to_json }}
     cpu_shares: {{ studio.shared.reserve.cpu_shares }}
+
+  # Offline sentence alignment, as the live host's `aligner` below. It calls no plan, so it
+  # runs as the image's own account and has no sign-ins; it reads and writes the database
+  # alone. The folder keeps the tokenizer it downloads once.
+  aligner_reserve:
+    image: "{{ deploy_image_reference }}"
+    container_name: "almonium_studio_aligner_reserve_{{ deploy_environment }}"
+    command:
+      - celery
+      - -A
+      - almonium_studio.config
+      - worker
+      - --loglevel=INFO
+      - "--autoscale={{ studio.shared.reserve.align_places }},1"
+      - --prefetch-multiplier=1
+      - --queues=alignment
+      - "--hostname=aligner-reserve@%h"
+    # a job cut off here goes on from the paragraphs it finished
+    stop_grace_period: 1m
+    environment:
+      <<: *studio-environment
+      QUEUE_CONSUMER_PRIORITY: "{{ studio.shared.reserve.consumer_priority }}"
+      PLACES_BY_LOAD: "true"
+      NLP_EMBEDDING_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "1"
+    volumes:
+      - "{{ app_cfg.model_cache_root }}:/app/models"
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: {{ studio.shared.reserve.align_memory_limit | to_json }}
+    cpu_shares: {{ studio.shared.reserve.cpu_shares }}
 {% else %}
   app:
     image: "{{ deploy_image_reference }}"
@@ -239,7 +272,9 @@ services:
       - "--autoscale={{ studio.shared.worker_places }},1"
       - --prefetch-multiplier=1
       - --max-memory-per-child=1800000
-    environment: *studio-environment
+    environment:
+      <<: *studio-environment
+      PLACES_BY_LOAD: "true"
     volumes:
       - "{{ app_cfg.media_root }}:/app/media"
       - "{{ app_cfg.model_cache_root }}:/app/models"
@@ -323,7 +358,7 @@ services:
 
 {% if app_cfg.plans is defined %}
   # The jobs that call a plan's CLI (the processor's PLAN_QUEUE, "plans"): one
-  # process when idle, up to `plan_places` as they queue, so one long book does not hold up
+  # process when idle, more as they queue and the server has room (at most `plan_places`), so one long book does not hold up
   # every other.
   # It runs as the host account that owns the sign-ins, which the CLIs refresh in place.
   # It is not one of the slot's containers. Each release starts its own, in a Compose project
@@ -359,6 +394,9 @@ services:
       CLAUDE_CONFIG_DIR: {{ (app_cfg.plans.home ~ '/claude-almo') | to_json }}
       # the programs are mounted read-only; the owner updates them on the host
       DISABLE_AUTOUPDATER: "1"
+      # the places of `plans` and `asks` follow this server's load, up to the number in their
+      # commands (jobs/places.py)
+      PLACES_BY_LOAD: "true"
     volumes: &studio-plans-volumes
       - "{{ app_cfg.media_root }}:/app/media"
       - "{{ app_cfg.plans.home }}:{{ app_cfg.plans.home }}"
@@ -374,7 +412,7 @@ services:
 
   # Single questions from outside the processor (the processor's ASK_QUEUE): a dictionary
   # writer's word, seconds each. They have this container so that they do not wait behind a
-  # book on `plans`. One process when idle, up to `ask_places` as questions queue; a call is
+  # book on `plans`. One process when idle, more as questions queue and the server has room; a call is
   # mostly waiting on the provider, so the limit is memory (four at once peaked at 0.8 GB for
   # the whole container on 24 December 2026), not cores.
   asks:
@@ -425,7 +463,10 @@ services:
       - "--hostname=asks-live-oci@%h"
     # told to stop, it finishes the questions in hand
     stop_grace_period: 5m
-    environment: *studio-plans-environment
+    environment:
+      <<: *studio-plans-environment
+      # a reader is waiting: these places are there however busy the server is
+      PLACES_BY_LOAD: "false"
     volumes: *studio-plans-volumes
     networks:
       - broker-net
@@ -466,7 +507,8 @@ services:
       - almonium_studio.config
       - worker
       - --loglevel=INFO
-      - --concurrency=1
+      - "--autoscale={{ studio.shared.align_places }},1"
+      - --prefetch-multiplier=1
       - --queues=alignment
       - "--hostname=aligner@%h"
     environment:
@@ -477,6 +519,7 @@ services:
       # NumPy's OpenBLAS would spin a thread per core for the matching's small
       # matrix products; one is as fast (measured) and leaves the cores alone.
       OPENBLAS_NUM_THREADS: "1"
+      PLACES_BY_LOAD: "true"
     volumes:
       - "{{ app_cfg.model_cache_root }}:/app/models"
     networks:

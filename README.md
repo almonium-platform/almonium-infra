@@ -144,22 +144,28 @@ environments in its `sync_peers`, and a removal reaches the other copies a day
 after it was made. The laptop pushes to both, since neither can reach it.
 
 Single questions from outside the processor (a dictionary writer's word) have
-their own container, `asks`: one process when idle, up to `shared.ask_places`
-(eight) as questions queue, 4 GB at most (`memory_limits.asks`). They do not
-wait behind a book job.
+their own container, `asks`: one process when idle, more as questions queue,
+6 GB at most (`memory_limits.asks`). They do not wait behind a book job.
 
 The `worker` (general jobs, publishing among them) and the `plans` container
-below grow the same way, to `shared.worker_places` (two) and
-`shared.plan_places` (four). The numbers and what they were measured from are
-in `ansible/vars/apps/studio/vars.yaml`; raise one there and it holds from the
-next studio deploy. Free memory is what they are limited by, not the plans.
+below grow the same way, and so does the `aligner`.
+
+**How many at once is decided by the server's load, not by hand** (since 25 December
+2026; `PLACES_BY_LOAD` in the Compose file, the studio's `jobs/places.py`). Each of these
+workers reads its server's processor and memory every fifteen seconds. It opens a place
+when all its places are taken, the processor is under 75% busy and 4 GB are free; above 85%
+or under 3 GB it takes nothing new until enough jobs have ended, down to two places. A job
+is never stopped for it. The rule is the same on every server, and whatever else runs there
+(the database, a release's second set of workers) counts by itself. `shared.*_places` and
+`shared.reserve.*_places` in `ansible/vars/apps/studio/vars.yaml` are only the most a worker
+may open. To see it: `docker logs <worker> 2>&1 | grep Places`.
 These containers and the dictionary's services have a smaller share of the
 cores than the product's (`cpu_shares`, `CPUWeight`): `Nice` alone only ranks a
 process within its own service, so on 24 December 2026 a script that counts
 entries took a whole core from the site at `Nice=15`.
 
 A question somebody is waiting on at a screen has a container of its own,
-`asks_live` (queue `asks-live`, one process when idle and up to
+`asks_live`, whose places do not depend on the load (queue `asks-live`, one process when idle and up to
 `shared.live_ask_places` as readers' words come together, three today, 3 GB at
 most): the entry of a word a reader just looked up, which the studio's
 `lexicon/answer_wanted.py` marks `live`. That one number in
@@ -700,7 +706,8 @@ meaning a book sentence shows) and its book jobs are limited by them, not by the
   studio's queues and write each answer to the live studio's database. Nothing is carried
   back by a timer. `almonium_studio_asks_reserve_prod` takes single questions (`asks`), and
   since 25 December 2026 `almonium_studio_plans_reserve_prod_r<time>` takes book jobs
-  (`plans`), at the owner's word ("book jobs on old server too").
+  (`plans`), at the owner's word ("book jobs on old server too"), and
+  `almonium_studio_aligner_reserve_prod` sentence alignment (`alignment`).
 - **Book jobs across a release.** As on the live host, each release starts a book-job worker
   of its own on the reserve and tells the earlier one to take nothing new and finish; at most
   `plans_finishing_max` finish at a time. The newest is the one at work; do not remove an
@@ -739,14 +746,14 @@ meaning a book sentence shows) and its book jobs are limited by them, not by the
   way did not harm the live host's. Google's
   (`agy`) is the exception and may be copied. The accounts are the same as the live host's, so
   the reserve adds processors, not allowance.
-- **How many.** `studio.shared.reserve.ask_places` (20 since 25 December 2026, 16 the evening
-  before) and `.plan_places` (10; the live host went from 12 to 8 book jobs and from 24 to 16
-  questions the same night, places moved rather than added) in
-  `ansible/vars/apps/studio/vars.yaml`; 0 removes that
-  worker, a book job in hand first being finished, and leaves the tunnel. The containers have
-  a quarter of the processor share of everything else on that host, so the site, the backend
-  and the dictionary go first. If that host's load stands above 6 or the site slows, take
-  `plan_places` down first.
+- **How many.** The server's load decides (above, "How many at once"). `ask_places`,
+  `plan_places` and `align_places` under `studio.shared.reserve` in
+  `ansible/vars/apps/studio/vars.yaml` are the most of each; 0 removes that worker, a book
+  job in hand first being finished, and leaves the tunnel. The containers have a quarter of
+  the processor share of everything else on that host, so the site, the backend and the
+  dictionary go first.
+- **A third server.** Prepare the host, sign the plans in there (above), and add its group to
+  `studio_reserve_hosts`. It finds its own number of places; there is nothing to divide.
 - **How it is released.** `ansible/tasks/studio-reserve.yaml`, included by the studio's
   playbook: every release of the studio brings the reserve to the same image afterwards, and
   a reserve that cannot be reached does not fail the release. To change the number of places

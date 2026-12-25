@@ -8,8 +8,9 @@
 #   2. a tunnel kept open by systemd: the live queue and database on the reserve's loopback;
 #   3. one container of the release's image that takes the `asks` queue through it;
 #   4. this release's container for the `plans` queue, while the earlier one finishes the
-#      book job it has (the same rule as on the live host, in the playbook).
-# With studio.shared.reserve.ask_places or .plan_places at 0 that worker is removed (a book
+#      book job it has (the same rule as on the live host, in the playbook);
+#   5. one container that takes the `alignment` queue.
+# With studio.shared.reserve.ask_places, .plan_places or .align_places at 0 that worker is removed (a book
 # job in hand is finished first) and the tunnel stays.
 - name: Name the reserve host and the live host
   ansible.builtin.set_fact:
@@ -19,6 +20,7 @@
     reserve_project_dir: "/home/almonium/deploy_slots/almonium-studio_{{ deploy_environment }}/reserve"
     reserve_places: "{{ studio.shared.reserve.ask_places | int }}"
     reserve_plan_places: "{{ studio.shared.reserve.plan_places | int }}"
+    reserve_align_places: "{{ studio.shared.reserve.align_places | int }}"
     # the release's own name when a release brought us here, a new one for a reserve-only run
     reserve_release: "{{ plans_release | default('r' ~ now(utc=true).strftime('%Y%m%d%H%M%S')) }}"
 
@@ -123,6 +125,18 @@
   become: true
   delegate_to: "{{ reserve_host }}"
 
+# The image's own account writes there: the alignment worker's tokenizer.
+- name: Ensure the reserve's model folder exists
+  ansible.builtin.file:
+    path: "{{ app_cfg.model_cache_root }}"
+    state: directory
+    mode: "0750"
+    owner: "10001"
+    group: "10001"
+  become: true
+  when: reserve_align_places | int > 0
+  delegate_to: "{{ reserve_host }}"
+
 - name: Render the reserve's Compose file
   ansible.builtin.template:
     src: "{{ playbook_dir }}/roles/deploy_almonium_studio_slot/templates/app-compose.yaml.j2"
@@ -140,7 +154,7 @@
     registry: ghcr.io
     username: "{{ deploy_gh_actor }}"
     password: "{{ deploy_gh_token }}"
-  when: (reserve_places | int > 0) or (reserve_plan_places | int > 0)
+  when: (reserve_places | int > 0) or (reserve_plan_places | int > 0) or (reserve_align_places | int > 0)
   delegate_to: "{{ reserve_host }}"
 
 - name: Pull the release's image on the reserve
@@ -151,7 +165,7 @@
   retries: 3
   delay: 10
   until: reserve_pull is succeeded
-  when: (reserve_places | int > 0) or (reserve_plan_places | int > 0)
+  when: (reserve_places | int > 0) or (reserve_plan_places | int > 0) or (reserve_align_places | int > 0)
   delegate_to: "{{ reserve_host }}"
 
 # A changed image or number of places replaces the container, which first finishes the
@@ -162,6 +176,15 @@
     project_name: "almonium-studio_{{ deploy_environment }}_reserve"
     services: ["asks_reserve"]
     state: "{{ 'present' if (reserve_places | int > 0) else 'absent' }}"
+    pull: never
+  delegate_to: "{{ reserve_host }}"
+
+- name: Run the reserve's alignment worker, or remove it when it has no places
+  community.docker.docker_compose_v2:
+    project_src: "{{ reserve_project_dir }}"
+    project_name: "almonium-studio_{{ deploy_environment }}_reserve"
+    services: ["aligner_reserve"]
+    state: "{{ 'present' if (reserve_align_places | int > 0) else 'absent' }}"
     pull: never
   delegate_to: "{{ reserve_host }}"
 
