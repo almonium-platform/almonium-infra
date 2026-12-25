@@ -425,8 +425,15 @@ both, then run both deploy workflows.
 
 Each host runs its own Alloy and sends under its own `host` label
 (`monitoring_host_labels` in `ansible/vars/stacks/monitoring/vars.yaml`: `almonium-oci`,
-`andromeda-oci`; the second since 24 December 2026, some 1,500 series more of the free
-tier's 10k). The rules about a host, its PostgreSQL, its RabbitMQ, its backup and its
+`andromeda-oci`, `altair-oci`; the second since 24 December 2026, some 1,500 series more of
+the free tier's 10k, the third since 25 December 2026, when the three together stood at
+4,711 of the 10,000: 2,934, 1,513 and altair's 264). A host no application lives on (`app_hosts`; altair, which only
+lends its processors to the studio) sends its machine, its containers and their logs and
+nothing else: Alloy there is not told of a RabbitMQ or a PostgreSQL, which it would report
+as down, and the AI plans job is not installed. On the two newer hosts (andromeda and
+altair, Docker 29 with its containerd image store) Alloy's container exporter reports the
+machine as a whole and no container by name, so the container panels and the two container
+alerts see only the first host; found on 25 December 2026, not yet mended. The rules about a host, its PostgreSQL, its RabbitMQ, its backup and its
 metrics job are evaluated for each host and name it in the mail; "Host telemetry stopped"
 lists the hosts by name, so a new host is added to that rule's query. The dashboard has a
 Host picker for the machine, container, PostgreSQL and RabbitMQ panels. The AI plan metrics

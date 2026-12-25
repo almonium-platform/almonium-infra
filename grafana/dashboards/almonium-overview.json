@@ -41,7 +41,7 @@
         "name": "host",
         "label": "Host",
         "type": "custom",
-        "query": "almonium-oci,andromeda-oci",
+        "query": "almonium-oci,andromeda-oci,altair-oci",
         "current": {
           "text": "almonium-oci",
           "value": "almonium-oci"
@@ -55,6 +55,11 @@
           {
             "text": "andromeda-oci",
             "value": "andromeda-oci",
+            "selected": false
+          },
+          {
+            "text": "altair-oci",
+            "value": "altair-oci",
             "selected": false
           }
         ]

@@ -215,7 +215,7 @@
           "datasourceUid": "grafanacloud-prom",
           "model": {
             "refId": "A",
-            "expr": "absent(up{job=\"integrations/unix\", host=\"almonium-oci\"}) or absent(up{job=\"integrations/unix\", host=\"andromeda-oci\"})",
+            "expr": "absent(up{job=\"integrations/unix\", host=\"almonium-oci\"}) or absent(up{job=\"integrations/unix\", host=\"andromeda-oci\"}) or absent(up{job=\"integrations/unix\", host=\"altair-oci\"})",
             "instant": true,
             "range": false
           }
