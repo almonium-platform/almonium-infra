@@ -150,6 +150,10 @@
             mode: "0644"
           vars:
             route_slot: "{{ deploy_slot }}"
+            # the image's own label, so a re-deploy by digest names its commit too
+            route_revision: >-
+              {{ ((pull_result.image.Config.Labels | default({}, true))
+                  ['org.opencontainers.image.revision']) | default('') }}
           become: true
 
         - name: Verify HTTPS routes to the target slot
@@ -176,6 +180,8 @@
             mode: "0644"
           vars:
             route_slot: "{{ previous_slot }}"
+            # the previous slot's commit is not known here: no header rather than a wrong one
+            route_revision: ""
           become: true
           when: previous_slot_info.exists
 

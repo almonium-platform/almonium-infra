@@ -34,6 +34,11 @@ http:
       headers:
         customResponseHeaders:
           X-Almonium-Deploy-Slot: "{{ route_slot }}"
+{% if route_revision | default('') %}
+          # the commit the routed image was built from: the backend's `scripts/wait-for-release`
+          # reads it to say a release is live the moment traffic is on it
+          X-Almonium-Revision: "{{ route_revision }}"
+{% endif %}
 
     almonium-be-{{ deploy_environment }}-host-only:
       ipAllowList:
