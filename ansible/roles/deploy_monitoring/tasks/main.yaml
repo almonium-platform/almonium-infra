@@ -5,6 +5,10 @@
 - name: Take this host's label
   ansible.builtin.set_fact:
     monitoring_host_label: "{{ monitoring_host_labels[group_names | first] }}"
+    # False on a host no application lives on (group_vars, app_hosts): one that only lends
+    # its processors to the studio. It has no RabbitMQ and no PostgreSQL to read, and no
+    # database for the AI plans job to ask.
+    monitoring_host_has_services: "{{ (group_names | first) in (app_hosts.values() | flatten) }}"
 
 - name: Load Almonium app vars
   ansible.builtin.include_vars:
@@ -47,12 +51,13 @@
     state: directory
     mode: "0755"
 
+# The database's password goes only to a host that has a database to read.
 - name: Write Alloy credentials
   ansible.builtin.copy:
     dest: /opt/monitoring/alloy.env
     content: |
       GRAFANA_CLOUD_TOKEN={{ monitoring_grafana_cloud_token }}
-      POSTGRES_MONITORING_PASSWORD={{ monitoring_postgres_password }}
+      {{ ('POSTGRES_MONITORING_PASSWORD=' ~ monitoring_postgres_password) if (monitoring_host_has_services | bool) else '' }}
     owner: root
     group: root
     mode: "0600"
@@ -104,6 +109,7 @@
     owner: root
     group: root
     mode: "0700"
+  when: monitoring_host_has_services | bool
 
 - name: Install the AI plans metrics units
   ansible.builtin.template:
@@ -113,6 +119,7 @@
     group: root
     mode: "0644"
   loop: ["service", "timer"]
+  when: monitoring_host_has_services | bool
 
 - name: Enable the AI plans metrics timer
   ansible.builtin.systemd:
@@ -120,3 +127,4 @@
     enabled: true
     state: started
     daemon_reload: true
+  when: monitoring_host_has_services | bool

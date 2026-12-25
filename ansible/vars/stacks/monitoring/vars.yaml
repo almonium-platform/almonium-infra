@@ -6,6 +6,7 @@ monitoring_alloy_image: "grafana/alloy:v1.20.1"
 monitoring_host_labels:
   almonium: "almonium-oci"
   andromeda: "andromeda-oci"
+  altair: "altair-oci"
 monitoring_grafana_cloud:
   prometheus:
     url: "https://prometheus-prod-65-prod-eu-west-2.grafana.net/api/prom/push"

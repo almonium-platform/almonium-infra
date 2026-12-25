@@ -289,6 +289,9 @@ prometheus.scrape "lexicon" {
   forward_to      = [prometheus.remote_write.cloud.receiver]
 }
 
+{# A host that only lends its processors to the studio (altair) has neither: scraping them
+   there would report a queue and a database that are down. #}
+{% if monitoring_host_has_services %}
 // ---------------------------------------------------------------- RabbitMQ
 
 prometheus.scrape "rabbitmq" {
@@ -380,6 +383,7 @@ prometheus.relabel "postgres" {
   }
 }
 
+{% endif %}
 // ---------------------------------------------------------------- logs
 
 // Logs only from Almonium's own containers, the services it depends on, and
