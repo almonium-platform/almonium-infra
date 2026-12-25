@@ -30,7 +30,7 @@
     lexicon_running: "{{ (group_names | first) == studio_live_host }}"
     lexicon_scripts_ref: develop
     # the languages entries are written for
-    lexicon_languages: [en, de, fr, es, it, pt, uk, ru, pl, nl]
+    lexicon_languages: [en, de, fr, es, it, pt, uk, ru, pl, nl, sv, tr]
 
   tasks:
     - name: Create the workspace folders
