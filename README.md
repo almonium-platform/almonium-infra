@@ -42,7 +42,9 @@ There are two hosts since 24 December 2026. Everything in the table runs on the 
 (`ssh almonium@130.61.85.26`), to itself: its PostgreSQL, PgBouncer, RabbitMQ and Traefik,
 its containers, the plan sign-ins and the dictionary writers' workspace. The studio's
 workers kept the first host at a load of 30 on four cores; the two talk over the public
-names and HTTPS ("More than one host", "Moving the studio to another host").
+names and HTTPS ("More than one host", "Moving the studio to another host"). A third,
+`altair` (`ssh almonium@130.61.33.194`, prepared 25 December 2026), runs nothing of its own:
+it is there to lend its processors to the studio ("The reserve: workers on another host").
 
 ## Layout
 
@@ -639,7 +641,7 @@ so existing hosts remain deployable without first running the bootstrap.
 
 ## More than one host
 
-The inventory has a group for each host (`almonium`, `andromeda`). Which host an application
+The inventory has a group for each host (`almonium`, `andromeda`, `altair`). Which host an application
 lives on is written once, in `ansible/group_vars/all/vars.yaml` (`app_hosts`): the database
 and RabbitMQ playbooks create on a host only the databases, read-only roles and broker logins
 of the applications listed for it, and back up only those. What else differs on a host is
@@ -752,8 +754,30 @@ meaning a book sentence shows) and its book jobs are limited by them, not by the
   job in hand first being finished, and leaves the tunnel. The containers have a quarter of
   the processor share of everything else on that host, so the site, the backend and the
   dictionary go first.
-- **A third server.** Prepare the host, sign the plans in there (above), and add its group to
-  `studio_reserve_hosts`. It finds its own number of places; there is nothing to divide.
+- **Another server.** It needs no database, no queue, no studio disk and none of the
+  dictionary's data: the Wiktionary index and the word lists stay in the workspace on the
+  live host, where a writer chooses the word and builds the question, and a lending host
+  only runs the model call. It finds its own number of places; there is nothing to divide.
+  As done for `altair` on 25 December 2026, in this order:
+  1. A group for it in `ansible/inventory/hosts.ini`, and the bootstrap playbook
+     ("Bootstrapping a new host": Docker, the `almonium` account, swap).
+  2. The model programs, copied from a host that has them, with the folders the sign-ins go
+     in made empty: `~/.local/share/almonium-factory-pilot` (`bin/` copied; `codex-home`,
+     `codex-family`, `claude-home`, `claude-family`, `home`, `work` empty, modes as on the
+     other hosts; `claude-almo` a link to `claude-home`),
+     `~/.local/share/claude/versions/<version>` with `~/.local/bin/claude` linking to it, and
+     `~/.local/bin/agy`. Google's sign-in (`home/.local/share/almonium-agy`) is copied with
+     them; no other sign-in is.
+  3. The owner signs the plans in there (above, "Its own sign-ins").
+  4. The host's public keys in the studio's `.github/workflows/reusable-deploy.yaml`
+     (`known_hosts`), read over a connection whose key is already trusted.
+  5. Only then its group in `studio_reserve_hosts`. From that line on every release of the
+     studio starts workers there, and the queue gives them work first: a host named there
+     before its plans are signed in fails every job it is given ("Not logged in"). The first
+     run makes the tunnel's key on the host and has the live host accept it.
+  6. The studio's "Prod Pipeline" with `reserve_only`, then the checks below at the first
+     real release: `docker inspect <container> --format '{{.Config.User}}'` is that host's
+     own account number, and the new workers' logs hold no "Not logged in".
 - **How it is released.** `ansible/tasks/studio-reserve.yaml`, included by the studio's
   playbook: every release of the studio brings the reserve to the same image afterwards, and
   a reserve that cannot be reached does not fail the release. To change the number of places
