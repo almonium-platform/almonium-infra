@@ -299,6 +299,28 @@ services:
     # what a reader waits for goes first when the cores are full (the others have 1024)
     cpu_shares: 512
 
+  # The clock of the productions: every thirty seconds it reads which books are in production
+  # and sends each a tick, the short job that moves a production one step (studio
+  # productions/clock.py). Until 25 December 2026 a tick asked for the next one itself, as a
+  # delayed message a plans worker held; an earlier release's plans worker, told to finish
+  # its jobs, kept those messages for hours and every production stood still. A slot that
+  # is not live yet runs it too during a rollout: a second tick finds the production taken.
+  clock:
+    image: "{{ deploy_image_reference }}"
+    container_name: "almonium_studio_clock_{{ deploy_environment }}_{{ deploy_slot }}"
+    command:
+      - python
+      - manage.py
+      - production_clock
+    environment: *studio-environment
+    networks:
+      - broker-net
+      - db-net
+    restart: unless-stopped
+    mem_limit: {{ studio.shared.memory_limits.clock | to_json }}
+    # what a reader waits for goes first when the cores are full (the others have 1024)
+    cpu_shares: 512
+
 {% if app_cfg.plans is defined %}
   # The jobs that call a plan's CLI (the processor's PLAN_QUEUE, "plans"): one
   # process when idle, up to `plan_places` as they queue, so one long book does not hold up

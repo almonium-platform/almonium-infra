@@ -336,6 +336,13 @@
         state: absent
       when: previous_slot != deploy_slot
 
+    # The clock holds no work: the new slot's has been sending the ticks since it started.
+    - name: Remove previous clock container
+      community.docker.docker_container:
+        name: "almonium_studio_clock_{{ deploy_environment }}_{{ previous_slot }}"
+        state: absent
+      when: previous_slot != deploy_slot
+
     # After the live studio is on the new image, so that the reserve's workers and the live
     # ones run the same code. A reserve that cannot be reached or brought up does not fail
     # the release: its questions simply stay with the live host's own workers.

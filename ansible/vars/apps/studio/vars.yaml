@@ -12,6 +12,7 @@ shared:
     worker: "4g"
     live: "2g"
     sync: "2g"
+    clock: "512m"
     plans: "4g"
     asks: "6g"
     asks_live: "3g"

@@ -189,6 +189,19 @@ are expected, not leftovers; the newest is the one taking jobs, and none is to
 be removed by hand. Until 24 December 2026 the worker carried its slot's name
 and the second release after it removed it with its job half done.
 
+A book in production is moved by a short job, a tick, that looks at where its
+long jobs are and starts the next. The ticks are sent by the slot's `clock`
+container (`manage.py production_clock`, studio `productions/clock.py`): every
+thirty seconds it reads from the database which books are in production and
+sends each one tick. Until 25 December 2026 a tick asked for the next one
+itself, as a delayed message a `plans` worker held, and a worker of an earlier
+release, told to finish its jobs, kept those messages until it exited: after
+the release of that morning sixteen productions stood still for an hour and
+forty minutes, until their ticks were sent by hand. If the `clock` container is
+down, the `planner` loop logs an error every 15 minutes and sends the ticks
+itself, so the books go on at that pace; `python manage.py production_clock
+--once` in the web container sends one round by hand.
+
 The dictionary's workspace on the host is `/home/almonium/lexicon`, set up by
 `ansible/playbook-setup-lexicon-workspace.yaml` (workflow "Set Up Lexicon
 Workspace", run by hand after the studio's writer scripts or word lists
