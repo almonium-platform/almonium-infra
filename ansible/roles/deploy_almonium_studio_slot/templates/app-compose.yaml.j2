@@ -6,6 +6,10 @@
 {% set broker_at = ('127.0.0.1:' ~ studio.shared.reserve.broker_port) if reserve else (platform.rabbitmq.host ~ ':' ~ platform.rabbitmq.port) %}
 x-studio-environment: &studio-environment
   DEBUG: "false"
+  # The host these containers run on (its inventory group), as the studio's dashboard names
+  # it: a container knows only its own name. On a reserve host the play runs for the live
+  # host and reaches this one by delegation, so the name is the loop's (studio-reserve.yaml).
+  STUDIO_SERVER: {{ (reserve_group if reserve else (group_names | first)) | to_json }}
   SECRET_KEY: {{ almonium_env.studio.django.secret_key | to_json }}
 {% set hostnames = [app_cfg.hostname] + (app_cfg.former_hostnames | default([])) %}
   ALLOWED_HOSTS: {{ hostnames | join(',') | to_json }}
