@@ -170,6 +170,10 @@
             mode: "0644"
           vars:
             route_slot: "{{ deploy_slot }}"
+            # the image's own label, so a re-deploy by digest names its commit too
+            route_revision: >-
+              {{ ((pull_result.image.Config.Labels | default({}, true))
+                  ['org.opencontainers.image.revision']) | default('') }}
           become: true
 
         # Asked on the host itself, through its own Traefik and under the public name, with the
@@ -208,6 +212,8 @@
             mode: "0644"
           vars:
             route_slot: "{{ previous_slot }}"
+            # the previous slot's commit is not known here: no header rather than a wrong one
+            route_revision: ""
           become: true
           when: previous_slot_info.exists
 
@@ -284,63 +290,34 @@
               | default('finish:')).split(':', 1)[1].split() }}
       when: earlier_plans_to_finish | length > 0
 
-    - name: Remove previous web container
-      community.docker.docker_container:
-        name: "almonium_studio_{{ deploy_environment }}_{{ previous_slot }}"
-        state: absent
-      when: previous_slot != deploy_slot
-
-    - name: Remove previous worker container
-      community.docker.docker_container:
-        name: "almonium_studio_worker_{{ deploy_environment }}_{{ previous_slot }}"
-        state: absent
-      when: previous_slot != deploy_slot
-
-    - name: Remove previous live container
-      community.docker.docker_container:
-        name: "almonium_studio_live_{{ deploy_environment }}_{{ previous_slot }}"
-        state: absent
-      when: previous_slot != deploy_slot
-
-    - name: Remove previous aligner container
-      community.docker.docker_container:
-        name: "almonium_studio_aligner_{{ deploy_environment }}_{{ previous_slot }}"
-        state: absent
-      when: previous_slot != deploy_slot
-
-    # The planner loop holds no work.
-    - name: Remove previous planner container
-      community.docker.docker_container:
-        name: "almonium_studio_planner_{{ deploy_environment }}_{{ previous_slot }}"
-        state: absent
-      when: previous_slot != deploy_slot
-
-    # A question is seconds; the container's own five-minute allowance covers the ones in hand.
-    - name: Remove previous asks container
-      community.docker.docker_container:
-        name: "almonium_studio_asks_{{ deploy_environment }}_{{ previous_slot }}"
-        state: absent
-        stop_timeout: 300
-      when: previous_slot != deploy_slot
-
-    - name: Remove previous live asks container
-      community.docker.docker_container:
-        name: "almonium_studio_asks_live_{{ deploy_environment }}_{{ previous_slot }}"
-        state: absent
-        stop_timeout: 300
-      when: previous_slot != deploy_slot
-
-    - name: Remove previous sync container
-      community.docker.docker_container:
-        name: "almonium_studio_sync_{{ deploy_environment }}_{{ previous_slot }}"
-        state: absent
-      when: previous_slot != deploy_slot
-
-    # The clock holds no work: the new slot's has been sending the ticks since it started.
-    - name: Remove previous clock container
-      community.docker.docker_container:
-        name: "almonium_studio_clock_{{ deploy_environment }}_{{ previous_slot }}"
-        state: absent
+    # The previous slot's containers are told to stop together and the play goes on: one at a
+    # time they took a minute or more of every release (25 December 2026), most of it the ten
+    # seconds Docker gives a loop that does not answer the signal. Each keeps its own
+    # allowance (`stop_grace_period` in the Compose file: five minutes for the question
+    # workers, whose question is seconds); `docker stop` without --timeout waits that long. The
+    # play waits for them below, after the reserve, and fails if one is still there.
+    - name: Tell the previous slot's containers to stop, all at once
+      ansible.builtin.shell: |
+        set -u
+        pids=""
+        for kind in "" worker_ live_ aligner_ planner_ asks_ asks_live_ sync_ clock_; do
+          name="almonium_studio_${kind}{{ deploy_environment }}_{{ previous_slot }}"
+          (
+            docker inspect "$name" >/dev/null 2>&1 || exit 0
+            docker stop "$name" >/dev/null
+            docker rm --force "$name" >/dev/null
+          ) &
+          pids="$pids $!"
+        done
+        failed=0
+        for pid in $pids; do
+          wait "$pid" || failed=1
+        done
+        exit $failed
+      async: 600
+      poll: 0
+      register: previous_slot_removal
+      changed_when: true
       when: previous_slot != deploy_slot
 
     # After the live studio is on the new image, so that the reserve's workers and the live
@@ -362,6 +339,16 @@
             msg: >-
               The reserve was not brought to this release ({{ ansible_failed_task.name | default('?') }}):
               {{ ansible_failed_result.msg | default('no message') }}. The live studio is released.
+
+    - name: Wait until the previous slot's containers are gone
+      ansible.builtin.async_status:
+        jid: "{{ previous_slot_removal.ansible_job_id }}"
+      register: previous_slot_removed
+      until: previous_slot_removed.finished
+      # the question workers' five minutes, and a little
+      retries: 110
+      delay: 3
+      when: previous_slot != deploy_slot
 
     - name: Record next deployment slot
       ansible.builtin.copy:

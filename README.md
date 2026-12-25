@@ -681,6 +681,14 @@ through the host's Traefik and under the public name with the certificate checke
 passes while DNS still points at the other host. The account the plan containers run as is
 looked up on the host (`deployments.prod.plans.owner`), not written as a number.
 
+A release is live when the route is switched: from then the public name answers with
+`X-Almonium-Revision`, the commit the routed image was built from (its
+`org.opencontainers.image.revision` label), and the studio's `wait-for-release` reports on
+that header and does not wait for the rest. The rest is tidying, and it runs side by side
+since 25 December 2026: the previous slot's containers are told to stop all at once, each
+with its own allowance, while the reserve is brought to the release, and the play waits for
+them at the end. One at a time they took a minute or more of every release.
+
 ## The reserve: workers on another host
 
 The studio's host has four cores, and its single questions (a dictionary writer's word, which
