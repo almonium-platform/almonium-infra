@@ -10,8 +10,8 @@ ExecStart=/usr/local/sbin/almonium-lexicon-publish-entries
 Nice=10
 CPUWeight=20
 # for all the pass's processes together. When every entry is derived again the pass takes several languages at
-# once (the studio's lexicon/host/publish-entries, places): a derive of English holds 0.9 GB at its peak and the
-# pass allows each 1.2 GB, so this is three of them, on a host with 24 GB. At 1500M, until 25 December 2026, it
+# once (the studio's lexicon/host/publish-entries, places): a derive of English holds 1.28 GB at its peak and the
+# pass allows each 1.4 GB, so this is three of them, on a host with 24 GB. At 1500M, until 25 December 2026, it
 # was one.
 MemoryMax=4G
 # a first pass sends the whole dictionary: most of an hour at two requests at a time
