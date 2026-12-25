@@ -8,16 +8,15 @@ platform:
 
 # Which host (inventory group) each application's database, broker login and containers
 # live on. The database and RabbitMQ playbooks set up on a host only what is listed for it.
-# The studio moved from almonium to andromeda on 24 December 2026. While both are named its
-# database and broker login exist on both; the copy on almonium is the one it left behind,
-# kept until the new host has proved itself. Take almonium off the list then (README,
-# "Afterwards, on the old host").
+# The studio moved from almonium to andromeda on 24 December 2026, and what it left on
+# almonium (its database, its broker login, its files) was removed on 26 December (README,
+# "Afterwards, on the old host"). almonium still lends it processors: studio_reserve_hosts.
 app_hosts:
   almonium: ["almonium"]
   fam_sub: ["almonium"]
   secundor: ["almonium"]
   almonium_lexicon: ["almonium"]
-  almonium_studio: ["almonium", "andromeda"]
+  almonium_studio: ["andromeda"]
 
 # The host whose studio does the work: its workers, its plans worker, and the dictionary's
 # writers and timers beside it. On any other host the studio's playbook starts the web

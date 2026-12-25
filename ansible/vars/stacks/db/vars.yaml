@@ -5,10 +5,9 @@ db_backup_defaults:
     bucket: "oci-db-backup"
     prefix: "almonium-postgres"
     laptop_prefix: "almonium-books-laptop"
-  # Folders stored in the same nightly snapshot as the dumps. The studio's media holds the
-  # original book files (EPUB and TEI XML), which are in no database and no repository.
-  folders:
-    - /home/almonium/studio/prod/media
+  # Folders stored in the same nightly snapshot as the dumps; a host names its own below.
+  # None on the first host since 26 December 2026, when what the studio left there was removed.
+  folders: []
   schedule: "*-*-* 03:15:00"
   retention:
     keep_daily: 7
@@ -22,6 +21,8 @@ db_backup_by_host:
   andromeda:
     b2:
       prefix: "andromeda-postgres"
+    # The studio's media holds the original book files (EPUB and TEI XML), which are in no
+    # database and no repository.
     folders:
       - /home/almonium/studio/prod/media
     laptop_check: false
@@ -74,25 +75,16 @@ postgres_app_tenants:
     db_schema: "public"
     backup: true
 
-# Read-only roles into one schema of another tenant's database. The studio
-# resolves lexeme and sense ids in bulk against the dictionary's
-# `lexicon` schema at ingest; it may read that schema and nothing else. These
-# are not tenants: no database of their own, no ownership, no backup. The
-# schema is created here, owned by the tenant whose Liquibase run fills it, so
-# the grants hold before the dictionary service's first migration. The password
-# lives in the DB vault under postgres_reader_passwords["<reader_id>:<environment>"].
+# Read-only roles into one schema of another tenant's database: not tenants, with no
+# database of their own, no ownership and no backup. The schema is created here, owned by
+# the tenant whose Liquibase run fills it. A password lives in the DB vault under
+# postgres_reader_passwords["<reader_id>:<environment>"].
 #
-# There is one dictionary, in the database almonium_lexicon, and one studio.
-# Staging's studio is gone since 4 December 2026; its database
-# almonium_books_staging and its roles are left on the server, unmanaged,
-# until the owner drops them.
-postgres_reader_grants:
-  - reader_id: "almonium_studio_lexicon"
-    environment: "prod"
-    reader_role: "almonium_studio_lexicon_prod"
-    db_name: "almonium_lexicon"
-    db_schema: "lexicon"
-    schema_owner: "almonium_lexicon"
+# There is none now. Until 24 December 2026 the studio read the dictionary's `lexicon`
+# schema as almonium_studio_lexicon_prod; it asks the dictionary service over HTTPS since
+# (README, "The studio also asks the dictionary"), and the role was dropped on 26 December.
+# Its password is still in the DB vault, unused.
+postgres_reader_grants: []
 
 # Login for Alloy's Postgres collector (monitoring stack). It holds pg_monitor,
 # which reads server statistics and database sizes but no table data, and it

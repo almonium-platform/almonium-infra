@@ -296,9 +296,9 @@ The studio also asks the dictionary to resolve lexeme and sense ids. Since
 cannot publish), so the studio and the dictionary need not share a host. Before
 that it read the dictionary's database through a read-only PostgreSQL role
 (`almonium_studio_lexicon_prod`, `postgres_reader_grants` in
-`ansible/vars/stacks/db/vars.yaml`). The DB stack still creates that role; remove
-the grant, its DB-vault password and `studio.lexicon_db.password` of the prod
-vault once the studio has run without it for a while.
+`ansible/vars/stacks/db/vars.yaml`). The grant and the role were removed on
+26 December 2026; its DB-vault password and `studio.lexicon_db.password` of the prod
+vault are still there, unused.
 
 ## The dictionary service
 
@@ -1004,13 +1004,22 @@ and no job started by hand, until it is over.
 
 ### Afterwards, on the old host
 
-Take the old host off `app_hosts.almonium_studio` and run its DB and RabbitMQ playbooks:
-the studio's database stops being backed up there and its broker login goes. No playbook
-removes what is left, so remove by hand: the studio's containers and
-`~/deploy_slots/almonium-studio-*`, its route file in `~/traefik_dynamic`, the database
-`almonium_studio` and the role that read the dictionary for it
-(`almonium_studio_lexicon_prod`, with its passwords in the vaults), the broker's vhost
-`/almonium_studio_prod`, the unit files `almonium-lexicon-*` in `/etc/systemd/system`, and
-`/home/almonium/lexicon` and `/home/almonium/studio` once the new host has been backed up.
+Take the old host off `app_hosts.almonium_studio` and run its DB playbook: the studio's
+database stops being backed up there. No playbook removes what is left, so remove by hand:
+the studio's stopped containers and `~/deploy_slots/almonium-studio_prod/blue` and `green`,
+its route file in `~/traefik_dynamic`, the database `almonium_studio` with its roles
+(`almonium_studio_prod`, `studio_reader`, and `almonium_studio_lexicon_prod`, which read the
+dictionary for it), its last dump in `/opt/db/backups`, the broker's vhost
+`/almonium_studio_prod` and its login, the unit files `almonium-lexicon-*` in
+`/etc/systemd/system`, and `/home/almonium/lexicon` and `/home/almonium/studio/prod/media`
+once the new host has been backed up.
 While the old host is the reserve (section above), keep `~/.local/share/almonium-factory-pilot`,
-`~/.local/bin`, `~/.local/share/claude` and `~/deploy_slots/almonium-studio_prod/reserve`.
+`~/.local/bin`, `~/.local/share/claude`, `~/deploy_slots/almonium-studio_prod/reserve` and
+`/home/almonium/studio/prod/models`, which the reserve's alignment worker reads.
+
+Done for `almonium` on 26 December 2026, on the owner's word, after these checks: the old
+database had not been written since 17:08 UTC on 24 December; the new host's database and
+media were in its own nightly backup of 25 December; every folder of the old dictionary
+workspace had as many files on the new host or more, and the two entries it alone held are
+in the new host's history, rewritten. The old host's nightly snapshots of the studio's
+database up to 25 December stay in its backup for as long as the retention keeps them.
