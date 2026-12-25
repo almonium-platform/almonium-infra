@@ -34,7 +34,11 @@ studio_live_host: "andromeda"
 # laptop does. The plans it asks are signed in on that host by the owner, never copied from
 # the live one: a copied sign-in is the same session, and the first of the two to renew it
 # signs the other out. Book jobs stay on the live host.
-studio_reserve_hosts: ["almonium"]
+# altair since 25 December 2026: a third host of the same size that runs nothing else, added
+# at the owner's word ("we have 3rd same server ... let's add it too") after he signed the
+# plans in there. A host is named here only after that: the queue gives a lending host work
+# first, and without its sign-ins every job it takes fails (README, "Another server").
+studio_reserve_hosts: ["almonium", "altair"]
 
 # A host's public key as another of our hosts must know it before it connects (the two
 # cannot ask each other for it safely).
