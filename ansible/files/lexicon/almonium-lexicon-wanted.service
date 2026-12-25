@@ -16,7 +16,9 @@ RestartSec=30
 TimeoutStopSec=20
 # this host serves production: one word at a time, its writer waits on the gateway
 Nice=10
-MemoryMax=2500M
+# it keeps each language's tables once a word of that language came (some 350 MB a language; 530 MB with
+# English alone, measured 26 December 2026), and members may ask in twelve languages since that day
+MemoryMax=6000M
 
 [Install]
 WantedBy=multi-user.target
