@@ -39,6 +39,11 @@ http:
           # reads it to say a release is live the moment traffic is on it
           X-Almonium-Revision: "{{ route_revision }}"
 {% endif %}
+{% if route_deploy_id | default('') %}
+          # which deployment pointed the router here: the backend's pipeline switches
+          # production as soon as staging answers with the id of its own run
+          X-Almonium-Deploy-Id: "{{ route_deploy_id }}"
+{% endif %}
 
     almonium-be-{{ deploy_environment }}-host-only:
       ipAllowList:

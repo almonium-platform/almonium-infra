@@ -95,7 +95,9 @@ nginx-configs/          Shared frontend Nginx configuration
   `sudo snap start docker`.
 - The Almonium backend's pipeline starts **production's new slot while staging
   is being deployed** (since 25 December 2026) and switches production's
-  traffic once staging is up. It passes `deploy_go_ahead_command` to
+  traffic once staging is up. "Up" is read from outside: a deployment may pass
+  `deploy_id`, and the route then answers it in `X-Almonium-Deploy-Id`, so the
+  pipeline sees the moment staging's traffic is on the new slot. It passes `deploy_go_ahead_command` to
   `playbook-deploy-almonium-be.yaml`: with the new slot healthy, the playbook
   runs that command on the machine it runs from and switches only when it
   exits 0; otherwise it removes the slot it started and fails, and traffic

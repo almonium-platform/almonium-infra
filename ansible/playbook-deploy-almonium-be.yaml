@@ -45,6 +45,12 @@
           deploy_image_digest must have the form sha256:<64 lowercase hex
           characters
 
+    - name: Validate the deployment id
+      ansible.builtin.assert:
+        that:
+          - (deploy_id | default('')) is match('^[0-9A-Za-z._-]{0,64}$')
+        fail_msg: "deploy_id may hold letters, digits, dots, dashes and underscores only"
+
     - name: Select backend image reference
       ansible.builtin.set_fact:
         deploy_image_reference: "ghcr.io/almonium-platform/almonium-be@{{ deploy_image_digest }}"
@@ -190,6 +196,8 @@
             route_revision: >-
               {{ ((pull_result.image.Config.Labels | default({}, true))
                   ['org.opencontainers.image.revision']) | default('') }}
+            # the caller's name for this deployment, answered in X-Almonium-Deploy-Id
+            route_deploy_id: "{{ deploy_id | default('') }}"
           become: true
 
         - name: Verify HTTPS routes to the target slot
@@ -218,6 +226,7 @@
             route_slot: "{{ previous_slot }}"
             # the previous slot's commit is not known here: no header rather than a wrong one
             route_revision: ""
+            route_deploy_id: ""
           become: true
           when: previous_slot_info.exists
 
