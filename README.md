@@ -472,6 +472,59 @@ tables. Coordinate changes to columns used by these views before dropping
 or changing their types. Test visibility and permissions with
 `bash ansible/files/studio-reader/test.sh` on disposable PostgreSQL 16.
 
+## PostgreSQL settings and restarts
+
+Both hosts run the image named in `services/postgres/docker-compose.yaml` (`postgres:16.16`
+since 26 December 2026; before, the tag was `16` and the hosts ran 16.10 and 16.13). A new
+minor release is a change of that line. A new major release is not: its data files are
+another format, and it needs a conversion that was rehearsed on a restored copy first.
+
+The settings are on the container's command line, so `ALTER SYSTEM` does not outlast them.
+Since 26 December 2026: `work_mem=64MB` (at 32MB sorts and hashes went to disk, 18 GB of
+temporary files in two days in the studio's database), `shared_preload_libraries=pg_stat_statements`,
+`track_io_timing=on`, and `log_min_duration_statement=2000` with `log_parameter_max_length=0`:
+a statement that takes over two seconds is in the container's log (in Grafana, the logs of
+the container `postgres`) without the values sent beside it. Which statements cost the most:
+
+```bash
+ssh oci 'docker exec -i postgres psql -U postgres -d postgres' <<'SQL'
+SELECT d.datname, s.calls, round(s.total_exec_time) AS ms, s.rows, left(s.query, 120)
+FROM pg_stat_statements s JOIN pg_database d ON d.oid = s.dbid
+ORDER BY s.total_exec_time DESC LIMIT 20;
+SQL
+```
+
+**A restart holds the queries; it does not fail them.** When the playbook finds that the
+postgres container would be made anew, it runs
+`roles/deploy_db_stack/files/postgres-held-restart.sh` on the host: it fetches the image,
+writes what is in memory to disk (`CHECKPOINT`), tells PgBouncer to `PAUSE` (the open
+transactions finish, every new query waits), makes the container anew, waits for Postgres and
+tells PgBouncer to `RESUME`. An application sees a wait of a few seconds. `PAUSE` waits for
+the longest open transaction and holds everybody else meanwhile, so it is given up after
+`db_pause.wait` (8) seconds and tried again `db_pause.between` (20) seconds later,
+`db_pause.tries` (15) times (`vars/stacks/db/vars.yaml`); then the deploy fails and nothing
+was restarted. To restart without the hold, run the workflow with `unheld`
+(`-e postgres_restart_unheld=true`): what is open then fails. Only what goes through PgBouncer
+is held; Alloy's collector connects to Postgres itself and loses its connection.
+
+The playbook sets a role's password only where the one it has is another: it tries the
+password as an application would (`tasks/role_password.yaml`). The same password set again is
+stored under a new salt, and PgBouncer then refuses every kept connection after the next
+restart for 15 seconds (its `server_login_retry`).
+
+Measured on 26 December 2026 on a laptop, with this stack's images and twelve clients writing
+through PgBouncer during the restart; no committed row was lost in any run:
+
+| Restart | Errors | Longest wait |
+|---|---|---|
+| as the playbook did it until that day | 614, over 15 s | 15 s |
+| held, and every password set again after it | 799, over 15 s | 17 s |
+| held, passwords left alone (the playbook now) | 0 | 1.7 s |
+| the same with a transaction of 20 s open | 0 | 8.1 s, at the second try |
+
+A change of the `pgbouncer` service itself still drops every connection: nothing holds
+queries for PgBouncer.
+
 ## PostgreSQL backups
 
 The database role creates fresh custom-format dumps for every tenant marked
@@ -675,7 +728,8 @@ Traefik", "Deploy Monitoring", "Deploy Postgres DB" and "Set Up Lexicon Workspac
 studio's "Prod Pipeline", take the host as an input when run by hand. A change to the
 database stack (`services/postgres/**`) is therefore deployed twice: the push does the first
 host, and "Deploy Postgres DB" with `host=andromeda` does the studio's. Both restart Postgres
-when its container's settings changed. The RabbitMQ playbook has no such input yet, so a
+when its container's settings changed, while PgBouncer holds the queries ("PostgreSQL
+settings and restarts"). The RabbitMQ playbook has no such input yet, so a
 second host gets it from a machine that holds the vault passwords, as it can the database:
 
 ```bash

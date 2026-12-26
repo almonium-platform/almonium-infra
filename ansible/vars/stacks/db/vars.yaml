@@ -1,5 +1,16 @@
 db_admin_user: "postgres"
 
+# A change of the postgres container restarts Postgres while PgBouncer holds the queries
+# (roles/deploy_db_stack/files/postgres-held-restart.sh). PAUSE waits for the open
+# transactions and holds everybody else meanwhile: it is given up after `wait` seconds and
+# tried again `between` seconds later, `tries` times, and then the deploy fails. The wait and
+# the restart together stay well under the 30 seconds after which the backend gives up waiting
+# for a connection.
+db_pause:
+  wait: 8
+  tries: 15
+  between: 20
+
 db_backup_defaults:
   b2:
     bucket: "oci-db-backup"

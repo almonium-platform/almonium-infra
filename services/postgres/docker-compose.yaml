@@ -8,8 +8,14 @@ volumes:
 
 services:
   postgres:
-    image: postgres:16
+    # The minor release is named, so that both hosts run the same one and a new one is a change
+    # that is seen: until 26 December 2026 the tag was "16", and the first host ran 16.10 and
+    # andromeda 16.13, whichever each had pulled last.
+    image: postgres:16.16
     container_name: postgres
+    # Stopping writes everything in memory to disk first. Docker kills a container that takes
+    # over ten seconds, and a killed Postgres replays its log when it starts.
+    stop_grace_period: 2m
     # Parallel queries keep their hash tables in /dev/shm, and Docker gives a container 64 MB
     # of it. On 26 December 2026 a count over every book's paragraphs on andromeda failed with
     # "could not resize shared memory segment ... No space left on device". It is memory only
@@ -19,17 +25,29 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
+    # work_mem: 32MB sent sorts and hashes to disk, 18 GB of temporary files in two days in the
+    # studio's database and 69 GB in three weeks in the dictionary's (26 December 2026).
+    # pg_stat_statements counts every kind of statement (read `pg_stat_statements` in the
+    # database `postgres`), and one that takes over two seconds is written to the log: nothing
+    # said which statements read `catalog_chapter` in full 191,888 times. Values sent beside a
+    # statement are left out of the log (log_parameter_max_length=0: the backend's and the
+    # dictionary's); the studio writes its values into the statement, and those are logged.
+    # track_io_timing adds the time spent reading and writing to both.
     command: >
       postgres -c max_connections=200
                -c shared_buffers=4GB
                -c effective_cache_size=16GB
-               -c work_mem=32MB
+               -c work_mem=64MB
                -c maintenance_work_mem=256MB
                -c wal_compression=on
                -c checkpoint_timeout=15min
                -c max_wal_size=4GB
                -c random_page_cost=1.1
                -c effective_io_concurrency=200
+               -c shared_preload_libraries=pg_stat_statements
+               -c track_io_timing=on
+               -c log_min_duration_statement=2000
+               -c log_parameter_max_length=0
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 10s

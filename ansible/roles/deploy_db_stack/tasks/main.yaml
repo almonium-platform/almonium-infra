@@ -288,6 +288,37 @@
     dest: /opt/db/docker-compose.yaml
     mode: "0644"
 
+# Compose makes a container anew when the hash of its service differs from the one the
+# container was made with. PgBouncer must be there to hold the queries meanwhile.
+- name: See whether the postgres container would be made anew
+  ansible.builtin.shell: |
+    want=$(docker compose --project-directory /opt/db config --hash postgres | awk '{print $2}')
+    have=$(docker inspect -f '{{ '{{' }} index .Config.Labels "com.docker.compose.config-hash" {{ '}}' }}' postgres 2>/dev/null || true)
+    bouncer=$(docker inspect -f '{{ '{{' }} .State.Running {{ '}}' }}' pgbouncer 2>/dev/null || true)
+    if [ -n "$want" ] && [ -n "$have" ] && [ "$want" != "$have" ] && [ "$bouncer" = true ]; then echo anew; else echo same; fi
+  args:
+    executable: /bin/bash
+  register: db_postgres_container
+  changed_when: false
+
+- name: Make the postgres container anew while PgBouncer holds the queries
+  ansible.builtin.script: postgres-held-restart.sh
+  environment:
+    PGPASSWORD: "{{ db_admin_password }}"
+    DB_ADMIN_USER: "{{ db_admin_user | default('postgres') }}"
+    PAUSE_WAIT: "{{ db_pause.wait }}"
+    PAUSE_TRIES: "{{ db_pause.tries }}"
+    PAUSE_BETWEEN: "{{ db_pause.between }}"
+  register: db_held_restart
+  when:
+    - db_postgres_container.stdout | trim == 'anew'
+    - not (postgres_restart_unheld | default(false) | bool)
+
+- name: Say how long the queries waited
+  ansible.builtin.debug:
+    msg: "{{ db_held_restart.stdout_lines | default([]) | last | default('') }}"
+  when: db_held_restart is not skipped
+
 - name: Up DB stack
   community.docker.docker_compose_v2:
     project_src: /opt/db
@@ -302,28 +333,10 @@
   changed_when: false
 
 - name: Ensure tenant roles exist and passwords are current
-  shell: |
-    docker exec postgres psql -U {{ db_admin_user | default('postgres') }} -v ON_ERROR_STOP=1 -c "
-    DO \$\$
-    BEGIN
-      IF NOT EXISTS (
-        SELECT 1 FROM pg_roles WHERE rolname='{{ item.db_user }}'
-      ) THEN
-        EXECUTE format(
-          'CREATE ROLE %I LOGIN PASSWORD %L',
-          '{{ item.db_user }}',
-          '{{ postgres_tenant_passwords[item.app_id ~ ":" ~ item.environment] | replace("'", "''") }}'
-        );
-      ELSE
-        EXECUTE format(
-          'ALTER ROLE %I PASSWORD %L',
-          '{{ item.db_user }}',
-          '{{ postgres_tenant_passwords[item.app_id ~ ":" ~ item.environment] | replace("'", "''") }}'
-        );
-      END IF;
-    END
-    \$\$;"
-  changed_when: false
+  ansible.builtin.include_tasks: role_password.yaml
+  vars:
+    role_name: "{{ item.db_user }}"
+    role_password: "{{ postgres_tenant_passwords[item.app_id ~ ':' ~ item.environment] }}"
   loop: "{{ postgres_app_tenants }}"
   loop_control:
     label: "{{ item.app_id }}:{{ item.environment }}"
@@ -367,27 +380,18 @@
     label: "{{ item.db_name }}"
 
 - name: Ensure reader roles exist and passwords are current
+  ansible.builtin.include_tasks: role_password.yaml
+  vars:
+    role_name: "{{ item.reader_role }}"
+    role_password: "{{ postgres_reader_passwords[item.reader_id ~ ':' ~ item.environment] }}"
+  loop: "{{ postgres_reader_grants | default([]) }}"
+  loop_control:
+    label: "{{ item.reader_id }}:{{ item.environment }}"
+
+- name: Ensure reader roles only read
   shell: |
     docker exec postgres psql -U {{ db_admin_user | default('postgres') }} -v ON_ERROR_STOP=1 -c "
-    DO \$\$
-    BEGIN
-      IF NOT EXISTS (
-        SELECT 1 FROM pg_roles WHERE rolname='{{ item.reader_role }}'
-      ) THEN
-        EXECUTE format(
-          'CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD %L',
-          '{{ item.reader_role }}',
-          '{{ postgres_reader_passwords[item.reader_id ~ ":" ~ item.environment] | replace("'", "''") }}'
-        );
-      ELSE
-        EXECUTE format(
-          'ALTER ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD %L',
-          '{{ item.reader_role }}',
-          '{{ postgres_reader_passwords[item.reader_id ~ ":" ~ item.environment] | replace("'", "''") }}'
-        );
-      END IF;
-    END
-    \$\$;
+    ALTER ROLE {{ item.reader_role }} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
     ALTER ROLE {{ item.reader_role }} SET default_transaction_read_only = on;
     ALTER ROLE {{ item.reader_role }} SET search_path = {{ item.db_schema }};
     GRANT CONNECT ON DATABASE {{ item.db_name }} TO {{ item.reader_role }};
@@ -414,31 +418,27 @@
   loop_control:
     label: "{{ item.reader_id }}:{{ item.environment }}"
 
-- name: Ensure the monitoring role exists, holds pg_monitor, and its password is current
+- name: Ensure the monitoring role exists and its password is current
+  ansible.builtin.include_tasks: role_password.yaml
+  vars:
+    role_name: "{{ postgres_monitoring_role }}"
+    role_password: "{{ postgres_monitoring_password }}"
+
+- name: Ensure the monitoring role holds pg_monitor and only reads
   shell: |
     docker exec postgres psql -U {{ db_admin_user | default('postgres') }} -v ON_ERROR_STOP=1 -c "
-    DO \$\$
-    BEGIN
-      IF NOT EXISTS (
-        SELECT 1 FROM pg_roles WHERE rolname='{{ postgres_monitoring_role }}'
-      ) THEN
-        EXECUTE format(
-          'CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT PASSWORD %L',
-          '{{ postgres_monitoring_role }}',
-          '{{ postgres_monitoring_password | replace("'", "''") }}'
-        );
-      ELSE
-        EXECUTE format(
-          'ALTER ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT PASSWORD %L',
-          '{{ postgres_monitoring_role }}',
-          '{{ postgres_monitoring_password | replace("'", "''") }}'
-        );
-      END IF;
-    END
-    \$\$;
+    ALTER ROLE {{ postgres_monitoring_role }} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT;
     GRANT pg_monitor TO {{ postgres_monitoring_role }};
     ALTER ROLE {{ postgres_monitoring_role }} SET default_transaction_read_only = on;
     ALTER ROLE {{ postgres_monitoring_role }} CONNECTION LIMIT 3;
     "
   changed_when: false
-  no_log: true
+
+# The library is loaded by the container's command line (services/postgres); the view that
+# shows what it counted exists in a database once this was run there.
+- name: Make the statement statistics readable in the maintenance database
+  shell: |
+    docker exec postgres psql -U {{ db_admin_user | default('postgres') }} -d postgres -v ON_ERROR_STOP=1 -qc "
+    CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+    "
+  changed_when: false

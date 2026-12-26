@@ -8,6 +8,10 @@ on:
         type: choice
         options: [almonium, andromeda]
         default: almonium
+      unheld:
+        description: "Restart Postgres without waiting for PgBouncer to hold the queries (open transactions fail)"
+        type: boolean
+        default: false
   push:
     branches: [ main ]
     paths:
@@ -43,4 +47,5 @@ jobs:
             -i inventory/hosts.ini
             --limit ${{ inputs.host || 'almonium' }}
             --extra-vars target_host=${{ inputs.host || 'almonium' }}
+            --extra-vars postgres_restart_unheld=${{ inputs.unheld || 'false' }}
             -e ansible_python_interpreter=/usr/bin/python3
