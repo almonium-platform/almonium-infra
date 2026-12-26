@@ -308,6 +308,7 @@
     # writers (the studio's lexicon/host/list-book-words). No model is called; a writer takes the
     # list `books` only when one is set on it on the Entries page.
     - name: Install the program that lists the words of our books
+      tags: [publisher]
       ansible.builtin.copy:
         src: "{{ lexicon_home }}/almonium-studio/lexicon/host/list-book-words"
         remote_src: true
