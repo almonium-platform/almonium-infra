@@ -1,0 +1,14 @@
+rules_version = '2';
+
+// The bucket almonium.firebasestorage.app is not used by the product: avatars and
+// chat pictures ship with the web client, book covers and audio live elsewhere.
+// What is left in it is old files. Clients may fetch the old chat channel pictures
+// by name and nothing else: no listing, no uploads, no deletes. Whatever no rule
+// allows is refused. A new use of the bucket needs its own rule here first.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /avatars/channels/{file=**} {
+      allow get;
+    }
+  }
+}

@@ -56,8 +56,18 @@ ansible/
 services/               Compose definitions for application-adjacent stacks
 traefik/                Edge proxy Compose definition; `dynamic/` holds routes no single service owns (the `www` redirect)
 nginx-configs/          Shared frontend Nginx configuration
+firebase/               Security rules of the Firebase Storage bucket, published by hand (below)
 .github/workflows/      Push/manual deployment entry points
 ```
+
+### Firebase Storage rules
+
+`firebase/storage.rules` is what the bucket `almonium.firebasestorage.app` runs since
+26 December 2026. The product does not use the bucket; the rules refuse every client
+request except fetching a picture under `avatars/channels/` by name. A push does not
+publish them: after a change, paste the file into the Firebase console (Storage, Rules)
+or publish it through the Firebase Rules API. A link that carries a download token
+opens its file whatever the rules say.
 
 ## Deployment model
 
