@@ -20,7 +20,9 @@ on:
 jobs:
   deploy-db:
     runs-on: ubuntu-latest
-    timeout-minutes: 20  # it dumps every database first, and they grow
+    # it dumps every database first, and they grow: the studio's 10 GB took over 16 minutes
+    # on a busy andromeda (4 minutes at night)
+    timeout-minutes: 45
     steps:
       - name: Checkout infra repo
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
