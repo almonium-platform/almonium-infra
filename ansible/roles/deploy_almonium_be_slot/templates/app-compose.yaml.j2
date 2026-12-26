@@ -39,6 +39,7 @@ services:
       PADDLE_PRICE_PREMIUM_ANNUAL: {{ almonium_env.paddle.prices.premium_annual | to_json }}
       PADDLE_PRICE_FOUNDER_MONTHLY: {{ almonium_env.paddle.prices.founder_monthly | to_json }}
       PADDLE_PRICE_FOUNDER_ANNUAL: {{ almonium_env.paddle.prices.founder_annual | to_json }}
+      PADDLE_PRICE_EDITION: {{ almonium_env.paddle.prices.edition | to_json }}
 
       RAPID_API_KEY: "{{ almonium_shared.rapid_api_key }}"
       WORDNIK_KEY: "{{ almonium_shared.wordnik_key }}"

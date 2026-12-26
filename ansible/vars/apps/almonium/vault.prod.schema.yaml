@@ -16,6 +16,7 @@ paddle:
     premium_annual: ""
     founder_monthly: ""
     founder_annual: ""
+    edition: ""
 
 rabbitmq:
   password: ""

@@ -83,6 +83,7 @@
           - almonium_env.paddle.prices.premium_annual is match('^pri_[a-z0-9]+$')
           - almonium_env.paddle.prices.founder_monthly is match('^pri_[a-z0-9]+$')
           - almonium_env.paddle.prices.founder_annual is match('^pri_[a-z0-9]+$')
+          - almonium_env.paddle.prices.edition is match('^pri_[a-z0-9]+$')
         fail_msg: "Paddle Billing credentials or price IDs are incomplete."
 
   tasks:
