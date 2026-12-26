@@ -522,6 +522,15 @@ through PgBouncer during the restart; no committed row was lost in any run:
 | held, passwords left alone (the playbook now) | 0 | 1.7 s |
 | the same with a transaction of 20 s open | 0 | 8.1 s, at the second try |
 
+On the hosts, the same day: the first host's queries waited 5.0 seconds and andromeda's 6.3,
+each at the first try. A request a second to the public API was answered throughout, the
+slowest in 8 seconds, and no application logged a database error.
+
+After 16.16 the three GIN indexes of the first host were made anew (`REINDEX INDEX
+CONCURRENTLY`; its release notes name faults that could leave such an index wrong):
+`ix_catalog_title_trgm` in `almonium` and `almonium_staging`, `lexicon.ix_entry_version_document`
+in `almonium_lexicon`, under two minutes each. Andromeda has none.
+
 A change of the `pgbouncer` service itself still drops every connection: nothing holds
 queries for PgBouncer.
 
