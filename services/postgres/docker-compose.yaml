@@ -10,6 +10,11 @@ services:
   postgres:
     image: postgres:16
     container_name: postgres
+    # Parallel queries keep their hash tables in /dev/shm, and Docker gives a container 64 MB
+    # of it. On 26 December 2026 a count over every book's paragraphs on andromeda failed with
+    # "could not resize shared memory segment ... No space left on device". It is memory only
+    # while it is used.
+    shm_size: 1gb
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}

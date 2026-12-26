@@ -2,6 +2,12 @@ name: Deploy Postgres DB
 
 on:
   workflow_dispatch:
+    inputs:
+      host:
+        description: "The host (inventory group) whose database stack to deploy (a push deploys almonium's)"
+        type: choice
+        options: [almonium, andromeda]
+        default: almonium
   push:
     branches: [ main ]
     paths:
@@ -25,9 +31,14 @@ jobs:
           playbook: playbook-deploy-db.yaml
           directory: ansible
           key: ${{ secrets.CLOUD_KEY }}
-          known_hosts: ${{ secrets.CLOUD_KNOWN_HOSTS }}
+          # the first host's keys are a secret; andromeda's are public keys and are named here
+          known_hosts: |
+            ${{ secrets.CLOUD_KNOWN_HOSTS }}
+            130.61.85.26 ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBLrojJpN0RSbYrJJ4H4KchUmLoPjTYmgBvqpUwPrddCnV20TFG5B1SFFNqYlq7xnwqsUkrgMOO3gPHrrVgpMKT0=
+            130.61.85.26 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINGCNGcw1J+4NW6zOBB031NoEnea6eMpgZoj1l9r5yMD
           vault_password: ${{ secrets.ANSIBLE_VAULT_PASSWORD_DB }}
           options: |
             -i inventory/hosts.ini
-            --limit almonium
+            --limit ${{ inputs.host || 'almonium' }}
+            --extra-vars target_host=${{ inputs.host || 'almonium' }}
             -e ansible_python_interpreter=/usr/bin/python3

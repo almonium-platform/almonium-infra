@@ -671,9 +671,12 @@ restic repository, no check of the laptop's backup).
 Every host playbook (bootstrap, DB, RabbitMQ, infra checkout, monitoring, the dictionary's
 workspace, the studio) runs against `almonium` unless another group is named with
 `-e target_host=<group>`. A push still deploys to the first host only; the workflows "Deploy
-Traefik", "Deploy Monitoring" and "Set Up Lexicon Workspace", and the studio's "Prod
-Pipeline", take the host as an input when run by hand. The DB and RabbitMQ playbooks have no
-such input yet, so a second host gets them from a machine that holds the vault passwords:
+Traefik", "Deploy Monitoring", "Deploy Postgres DB" and "Set Up Lexicon Workspace", and the
+studio's "Prod Pipeline", take the host as an input when run by hand. A change to the
+database stack (`services/postgres/**`) is therefore deployed twice: the push does the first
+host, and "Deploy Postgres DB" with `host=andromeda` does the studio's. Both restart Postgres
+when its container's settings changed. The RabbitMQ playbook has no such input yet, so a
+second host gets it from a machine that holds the vault passwords, as it can the database:
 
 ```bash
 cd ansible
