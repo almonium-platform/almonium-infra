@@ -68,6 +68,11 @@ nginx-configs/          Shared frontend Nginx configuration
   makes the checkout useful for manual operations and for application CI that
   deploys from it.
 - **Traefik** updates its checkout itself, copies `traefik/dynamic/` into place, then runs Docker Compose.
+  One Compose file pins the release for every host. A host on Docker 29 needs Traefik 3.6.1 or
+  later (the pin's comment says why); on 26 December 2026 andromeda went from 3.4.1 to 3.8.3
+  by the workflow with the host named. The first host keeps 3.4.1, which its Docker 28 still
+  answers, until its next "Deploy Traefik" run: a push that touches `traefik/` starts one.
+  Upgrading Docker there before Traefik would take every label route, the API's among them.
 - **PostgreSQL** and **RabbitMQ** are applied by Ansible from the GitHub runner.
   Their roles manage shared networks, persistent state, tenants/vhosts, and
   credentials.

@@ -1,6 +1,10 @@
 services:
   traefik:
-    image: traefik:v3.4.1
+    # 3.6.1 is the first release that agrees an API version with Docker. Before it Traefik spoke
+    # version 1.24, which Docker 29 refuses: every route read from container labels was lost
+    # (file routes stayed) and the log took an error every two seconds (andromeda, to
+    # 26 December 2026).
+    image: traefik:v3.8.3
     container_name: traefik_proxy
     command:
       - "--api.insecure=true" # for Traefik dashboard
