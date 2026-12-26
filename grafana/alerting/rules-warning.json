@@ -15,70 +15,8 @@
         "project": "almonium"
       },
       "annotations": {
-        "summary": "The production backend logged {{ humanize $values.B.Value }} errors in 15 minutes.",
-        "description": "Open Backend errors and warnings on the dashboard, or Explore: {app=\"almonium\", env=\"prod\", level=\"ERROR\"}.",
-        "runbook_url": "https://almonium.grafana.net/d/almonium-overview"
-      },
-      "data": [
-        {
-          "refId": "A",
-          "relativeTimeRange": {
-            "from": 600,
-            "to": 0
-          },
-          "datasourceUid": "grafanacloud-prom",
-          "model": {
-            "refId": "A",
-            "expr": "sum(increase(logback_events_total{env=\"prod\", level=\"error\"}[15m]))",
-            "instant": true,
-            "range": false
-          }
-        },
-        {
-          "refId": "B",
-          "datasourceUid": "__expr__",
-          "model": {
-            "refId": "B",
-            "type": "reduce",
-            "expression": "A",
-            "reducer": "last"
-          }
-        },
-        {
-          "refId": "C",
-          "datasourceUid": "__expr__",
-          "model": {
-            "refId": "C",
-            "type": "threshold",
-            "expression": "B",
-            "conditions": [
-              {
-                "evaluator": {
-                  "type": "gt",
-                  "params": [
-                    5
-                  ]
-                }
-              }
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "uid": "alm-studio-errors",
-      "title": "Studio logging errors",
-      "condition": "C",
-      "for": "0s",
-      "noDataState": "OK",
-      "execErrState": "KeepLast",
-      "labels": {
-        "severity": "warning",
-        "project": "almonium"
-      },
-      "annotations": {
-        "summary": "The studio or worker logged errors in production.",
-        "description": "Explore: {app=~\"almonium_studio.*\", env=\"prod\", level=~\"ERROR|CRITICAL\"}.",
+        "summary": "{{ $labels.app }}: {{ $labels.message }}",
+        "description": "Logged {{ humanize $values.B.Value }} times in 15 minutes. The production backend logged more than 5 errors in that time; each different line is listed, the ten most frequent. Explore: {app=\"almonium\", env=\"prod\", level=\"ERROR\"}.",
         "runbook_url": "https://almonium.grafana.net/d/almonium-overview"
       },
       "data": [
@@ -91,7 +29,7 @@
           "datasourceUid": "grafanacloud-logs",
           "model": {
             "refId": "A",
-            "expr": "sum(count_over_time({app=~\"almonium_studio.*\", env=\"prod\", level=~\"ERROR|CRITICAL\"}[15m]))",
+            "expr": "topk(10, sum by (app, message) (count_over_time({app=\"almonium\", env=\"prod\", level=\"ERROR\"} | regexp \"^(?:\\\\S+ ERROR --- )?(?P<message>[^\\\\n]{1,300})\" [15m]))) and on() (sum(count_over_time({app=\"almonium\", env=\"prod\", level=\"ERROR\"}[15m])) > 5)",
             "queryType": "instant"
           }
         },
@@ -117,7 +55,68 @@
                 "evaluator": {
                   "type": "gt",
                   "params": [
-                    5
+                    0
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "alm-studio-errors",
+      "title": "Studio logging errors",
+      "condition": "C",
+      "for": "0s",
+      "noDataState": "OK",
+      "execErrState": "KeepLast",
+      "labels": {
+        "severity": "warning",
+        "project": "almonium"
+      },
+      "annotations": {
+        "summary": "{{ $labels.app }}: {{ $labels.message }}",
+        "description": "Logged {{ humanize $values.B.Value }} times in 15 minutes. The studio or its workers logged more than 5 errors in that time; each different line is listed, the ten most frequent. Explore: {app=~\"almonium_studio.*\", env=\"prod\", level=~\"ERROR|CRITICAL\"}.",
+        "runbook_url": "https://almonium.grafana.net/d/almonium-overview"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-logs",
+          "model": {
+            "refId": "A",
+            "expr": "topk(10, sum by (app, message) (count_over_time({app=~\"almonium_studio.*\", env=\"prod\", level=~\"ERROR|CRITICAL\"} | regexp \"^(?:\\\\[[^\\\\]]*\\\\] )?(?P<message>[^\\\\n]{1,300})\" [15m]))) and on() (sum(count_over_time({app=~\"almonium_studio.*\", env=\"prod\", level=~\"ERROR|CRITICAL\"}[15m])) > 5)",
+            "queryType": "instant"
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last"
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0
                   ]
                 }
               }
