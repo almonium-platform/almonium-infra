@@ -732,7 +732,11 @@ meaning a book sentence shows) and its book jobs are limited by them, not by the
   back by a timer. `almonium_studio_asks_reserve_prod` takes single questions (`asks`), and
   since 25 December 2026 `almonium_studio_plans_reserve_prod_r<time>` takes book jobs
   (`plans`), at the owner's word ("book jobs on old server too"), and
-  `almonium_studio_aligner_reserve_prod` sentence alignment (`alignment`).
+  `almonium_studio_aligner_reserve_prod` sentence alignment (`alignment`). Since 26 December
+  2026 `almonium_studio_text_reserve_prod` takes what follows a change of an edition's text
+  (`text`: its sentences, its word counts, the checks of its text), which the live host's
+  `worker` also takes beside its ordinary queue. Those jobs are processor work on the
+  database alone, and had filled the live host while the reserve stood nearly idle.
 - **Book jobs across a release.** As on the live host, each release starts a book-job worker
   of its own on the reserve and tells the earlier one to take nothing new and finish; at most
   `plans_finishing_max` finish at a time. The newest is the one at work; do not remove an
@@ -772,7 +776,7 @@ meaning a book sentence shows) and its book jobs are limited by them, not by the
   (`agy`) is the exception and may be copied. The accounts are the same as the live host's, so
   the reserve adds processors, not allowance.
 - **How many.** The server's load decides (above, "How many at once"). `ask_places`,
-  `plan_places` and `align_places` under `studio.shared.reserve` in
+  `plan_places`, `align_places` and `text_places` under `studio.shared.reserve` in
   `ansible/vars/apps/studio/vars.yaml` are the most of each; 0 removes that worker, a book
   job in hand first being finished, and leaves the tunnel. The containers have a quarter of
   the processor share of everything else on that host, so the site, the backend and the

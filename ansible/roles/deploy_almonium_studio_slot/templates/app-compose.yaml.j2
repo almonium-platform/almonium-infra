@@ -89,6 +89,10 @@ x-studio-environment: &studio-environment
   # the one plan job that opens a reader's upload goes to a worker of this host, which has the
   # disk; `plans` is also taken by the reserve's workers, which have none (studio settings.py)
   LOCAL_PLAN_QUEUE: "asks-live"
+  # what follows a change of an edition's text (its sentences, its word counts, the checks of
+  # its text) reads and writes the database alone, so the reserve's hosts take it too: the
+  # `worker` below and their `text_reserve` (studio settings.py, TEXT_QUEUE)
+  TEXT_QUEUE: "text"
   # how many of them are asked at once; lexicon/host/answer-wanted reads it and takes as many words
   LIVE_ASK_PLACES: "{{ studio.shared.live_ask_places }}"
   # this host fills the dictionary service (lexicon.almonium.com) by itself; "dictionary" is the
@@ -223,6 +227,35 @@ services:
     restart: unless-stopped
     mem_limit: {{ studio.shared.reserve.align_memory_limit | to_json }}
     cpu_shares: {{ studio.shared.reserve.cpu_shares }}
+
+  # What follows a change of an edition's text, as the live host's `worker` below takes it
+  # beside the ordinary queue: sentences, word counts, the checks of the text. Processor work
+  # on the database alone; the language models are in the image. A job cut off here is given
+  # to another worker by the queue.
+  text_reserve:
+    image: "{{ deploy_image_reference }}"
+    container_name: "almonium_studio_text_reserve_{{ deploy_environment }}"
+    command:
+      - celery
+      - -A
+      - almonium_studio.config
+      - worker
+      - --loglevel=INFO
+      - "--autoscale={{ studio.shared.reserve.text_places }},1"
+      - --prefetch-multiplier=1
+      # a process that has loaded many languages' models is replaced after its job
+      - --max-memory-per-child=1800000
+      - --queues=text
+      - "--hostname=text-reserve@%h"
+    stop_grace_period: 1m
+    environment:
+      <<: *studio-environment
+      QUEUE_CONSUMER_PRIORITY: "{{ studio.shared.reserve.consumer_priority }}"
+      PLACES_BY_LOAD: "true"
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: {{ studio.shared.reserve.text_memory_limit | to_json }}
+    cpu_shares: {{ studio.shared.reserve.cpu_shares }}
 {% else %}
   app:
     image: "{{ deploy_image_reference }}"
@@ -276,6 +309,10 @@ services:
       - "--autoscale={{ studio.shared.worker_places }},1"
       - --prefetch-multiplier=1
       - --max-memory-per-child=1800000
+{% if app_cfg.plans is defined %}
+      # the ordinary queue, and the text jobs the reserve's hosts could not take (TEXT_QUEUE)
+      - --queues=celery,text
+{% endif %}
     environment:
       <<: *studio-environment
       PLACES_BY_LOAD: "true"
