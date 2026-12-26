@@ -1,5 +1,5 @@
 [Unit]
-Description=Almonium dictionary: mend the broken entries this host wrote
+Description=Almonium dictionary: mend the broken entries this host wrote, and look again at the facts a source contradicts
 Wants=network-online.target
 After=network-online.target docker.service
 
@@ -9,6 +9,7 @@ User=almonium
 ExecStart=/usr/local/sbin/almonium-lexicon-repair-entries
 Nice=10
 CPUWeight=20
-MemoryMax=1G
-# twenty calls at most, each waited for through the gateway
+# the second look reads a whole language at a time: English, 96,000 entries, took 1.6 GB (26 December 2026)
+MemoryMax=3G
+# twenty calls at most for the mending and twenty for the second look, each waited for through the gateway
 TimeoutStartSec=1h

@@ -106,6 +106,21 @@
       async: 5400
       poll: 30
 
+    # The dictionaries beside the English Wiktionary (the studio's lexicon/open_sources.py): CMUdict,
+    # Britfone, OpenRussian and six languages' own Wiktionaries, 1.6 GB of downloads kept in
+    # data/wiktionary/sources. The second look at a fact the sources contradict (lexicon/settle_v4.py
+    # --auto, run after the mending) holds an entry against all of them: with the English Wiktionary
+    # alone a third more questions go to a model, and each rests on one witness. Two minutes a
+    # language and 2 GB of memory at the most; the Russian table is written last, so a build that
+    # was cut short is made again.
+    - name: Build the tables of the other open dictionaries when there are none
+      ansible.builtin.command:
+        cmd: nice -n 19 {{ lexicon_home }}/venv/bin/python lexicon/open_sources.py --fetch
+        chdir: "{{ lexicon_home }}/almonium-studio"
+        creates: "{{ lexicon_home }}/data/wiktionary/ru.native.facts.tsv"
+      async: 5400
+      poll: 30
+
     # The Wiktionary written in German, 320 MB: the English one lacks many German words and forms.
     # Only the nightly list of the books' words reads it (the studio's lexicon/book_list.py).
     - name: Build the index of the German Wiktionary when there is none
@@ -266,9 +281,12 @@
       become: true
 
     # A broken entry is mended by the machine that wrote it, and the sync shares none that still
-    # waits (the studio's lexicon/host/repair-entries says how). The paid calls go through production's
-    # capped asks container, like the writers'.
+    # waits (the studio's lexicon/host/repair-entries says how). The same program then takes a
+    # second look at the facts the open dictionaries contradict. The paid calls go through
+    # production's capped asks container, like the writers'. Installed with the publisher, so a
+    # change of the program reaches the host without the whole workspace being set up again.
     - name: Install the program that mends the broken entries written here
+      tags: [publisher]
       ansible.builtin.copy:
         src: "{{ lexicon_home }}/almonium-studio/lexicon/host/repair-entries"
         remote_src: true
