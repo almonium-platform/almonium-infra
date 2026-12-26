@@ -70,7 +70,13 @@ shared:
   # gigabyte with all four places busy (24 December 2026); a fourth is stopped at once and its
   # jobs go back to the queue, which is what every release did to the second one before.
   # With `plan_places` 12 a finishing worker holds up to twelve jobs, some 1.6 GB.
-  plans_finishing_max: 3
+  # Eight since 26 December 2026, at the owner's word ("to 6 or even 8"): with three, on a
+  # morning of releases minutes apart, three workers with long books held the three places
+  # on altair for over two hours and three releases in twenty minutes each removed the
+  # worker before them with its jobs (05:33, 05:50 and 05:53 Kyiv). A finishing worker held
+  # under half a gigabyte that morning and each host had 11 GB or more free. If a host's
+  # swap fills on such a day, this is the number to take down.
+  plans_finishing_max: 8
   ask_places: 24
   # Offline sentence alignment. A job is a quarter of a core and some 0.7 GB: the heavy part
   # runs on a rented GPU.

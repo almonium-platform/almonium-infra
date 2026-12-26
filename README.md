@@ -203,7 +203,7 @@ time of the release>`, in a Compose project of that name, once the new slot
 answers. The workers of earlier releases are told to stop: each takes nothing
 new, finishes the jobs it has, for up to six hours, and is removed when it
 exits, however many releases come meanwhile. One with no job exits at once.
-Up to `plans_finishing_max` (three) finish side by side; with three still at
+Up to `plans_finishing_max` (eight) finish side by side; with eight still at
 work, the worker of the release just replaced is stopped at once and its jobs
 go back to the queue. So several `almonium_studio_plans_prod_r...` containers
 are expected, not leftovers; the newest is the one taking jobs, and none is to
