@@ -520,9 +520,13 @@ services:
     restart: unless-stopped
     mem_limit: {{ studio.shared.memory_limits.asks_live | to_json }}
 
-  # Every 15 minutes: record each plan's meter, then one factory pass (report the books
-  # under way, start the next opened book if the plans have room). The laptop does the same
-  # with two systemd timers.
+  # Every 5 minutes: record each plan's meter. Every 15 minutes, after the first reading of
+  # three: one factory pass (report the books under way, start the next opened book if the
+  # plans have room). The meter was read every 15 minutes until 27 December 2026; "balanced"
+  # routing sends each call to the account with the least used by the last reading, and
+  # after a reset a quarter of an hour of calls went to one Codex account (the owner: "let's
+  # make it more granular, 3-5 minutes"). No shell variable counts the rounds: Compose
+  # would read a "$" in the command as its own.
   planner:
     image: "{{ deploy_image_reference }}"
     container_name: "almonium_studio_planner_{{ deploy_environment }}_{{ deploy_slot }}"
@@ -530,7 +534,7 @@ services:
     command:
       - sh
       - -c
-      - "while true; do python manage.py plan_meter --record; python manage.py factory_tick; sleep 900; done"
+      - "while true; do python manage.py plan_meter --record; python manage.py factory_tick; sleep 300; python manage.py plan_meter --record; sleep 300; python manage.py plan_meter --record; sleep 300; done"
     environment: *studio-plans-environment
     volumes: *studio-plans-volumes
     networks:
