@@ -126,6 +126,67 @@
       ]
     },
     {
+      "uid": "alm-studio-import-pattern",
+      "title": "An import fault shared by several books",
+      "condition": "C",
+      "for": "0s",
+      "noDataState": "OK",
+      "execErrState": "KeepLast",
+      "labels": {
+        "severity": "warning",
+        "project": "almonium"
+      },
+      "annotations": {
+        "summary": "{{ $labels.message }}",
+        "description": "Several books of one library came into the Studio with the same fault within a day, so the fault is probably in how that library's files are read, not in the books. It is said once a day for a library and a reason. The books are listed at https://studio.almonium.com/imports-to-look-at/?days=1 under \"Said as a pattern\". Explore: {app=~\"almonium_studio.*\", env=\"prod\", level=~\"ERROR|CRITICAL\"} |= \"Import pattern:\".",
+        "runbook_url": "https://studio.almonium.com/imports-to-look-at/?days=1"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 1800,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-logs",
+          "model": {
+            "refId": "A",
+            "expr": "sum by (message) (count_over_time({app=~\"almonium_studio.*\", env=\"prod\", level=~\"ERROR|CRITICAL\"} |= \"Import pattern:\" | regexp \"(?P<message>Import pattern:[^\\\\n]{1,400})\" [30m]))",
+            "queryType": "instant"
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last"
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "uid": "alm-oom",
       "title": "Container killed for memory",
       "condition": "C",
