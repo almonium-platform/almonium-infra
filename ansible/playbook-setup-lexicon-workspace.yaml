@@ -107,17 +107,20 @@
       poll: 30
 
     # The dictionaries beside the English Wiktionary (the studio's lexicon/open_sources.py): CMUdict,
-    # Britfone, OpenRussian and six languages' own Wiktionaries, 1.6 GB of downloads kept in
-    # data/wiktionary/sources. The second look at a fact the sources contradict (lexicon/settle_v4.py
-    # --auto, run after the mending) holds an entry against all of them: with the English Wiktionary
-    # alone a third more questions go to a model, and each rests on one witness. Two minutes a
-    # language and 2 GB of memory at the most; the Russian table is written last, so a build that
-    # was cut short is made again.
+    # Britfone, OpenRussian and eight languages' own Wiktionaries, 1.8 GB of downloads kept in
+    # data/wiktionary/sources; Ukrainian and Swedish, which have no edition to download, are read
+    # out of the French, Russian, Polish and German ones. The second look at a fact the sources
+    # contradict (lexicon/settle_v4.py --auto, run after the mending) holds an entry against all of
+    # them: with the English Wiktionary alone a third more questions go to a model, and each rests
+    # on one witness. Two minutes a language and 2 GB of memory at the most. The file named here is
+    # the last one the script writes (open_sources.ABROAD), so a build that was cut short is made
+    # again, and so is every table when the script learns a language: name its new last file here.
+    # A table that comes out as it was is left untouched.
     - name: Build the tables of the other open dictionaries when there are none
       ansible.builtin.command:
         cmd: nice -n 19 {{ lexicon_home }}/venv/bin/python lexicon/open_sources.py --fetch
         chdir: "{{ lexicon_home }}/almonium-studio"
-        creates: "{{ lexicon_home }}/data/wiktionary/ru.native.facts.tsv"
+        creates: "{{ lexicon_home }}/data/wiktionary/sv.dewiktionary.facts.tsv"
       async: 5400
       poll: 30
 
