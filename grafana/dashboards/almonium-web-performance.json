@@ -745,7 +745,7 @@
       "id": 6,
       "type": "timeseries",
       "title": "Loading · p75",
-      "description": "Rolling 15 minutes. TTFB measures the first byte, FCP the first content and LCP the largest visible content.",
+      "description": "Rolling 15 minutes. TTFB measures the first byte, FCP the first content and LCP the largest visible content. BOOT_OK measures time from navigation until Angular starts successfully.",
       "gridPos": {
         "x": 0,
         "y": 18,
@@ -763,7 +763,7 @@
             "type": "loki",
             "uid": "grafanacloud-logs"
           },
-          "expr": "quantile_over_time(0.75, {app=\"almonium_fe\",env=\"$env\"} |~ \"^rum page=\" | logfmt page,screen,metric,value | page=~\"$entry\" | screen=~\"$screen\" | metric=~\"TTFB|FCP|LCP\" | unwrap value | __error__=\"\" [15m]) by (metric)",
+          "expr": "quantile_over_time(0.75, {app=\"almonium_fe\",env=\"$env\"} |~ \"^rum page=\" | logfmt page,screen,metric,value | page=~\"$entry\" | screen=~\"$screen\" | metric=~\"TTFB|FCP|LCP|BOOT_OK\" | unwrap value | __error__=\"\" [15m]) by (metric)",
           "legendFormat": "{{metric}}",
           "queryType": "range"
         }
@@ -984,7 +984,7 @@
       "gridPos": {
         "x": 0,
         "y": 33,
-        "w": 24,
+        "w": 12,
         "h": 7
       },
       "datasource": {
@@ -1000,6 +1000,67 @@
           },
           "expr": "sum by (metric) (count_over_time({app=\"almonium_fe\",env=\"$env\"} |~ \"^rum page=\" | logfmt page,screen,metric | page=~\"$entry\" | screen=~\"$screen\" | metric=~\"TTFB|FCP|LCP|INP|CLS\" | __error__=\"\" [15m]))",
           "legendFormat": "{{metric}}",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 8,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 160
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Slow starts · 15 minutes",
+      "description": "Starts taking at least 5 seconds, including visible timeouts. The production warning requires at least 3 slow starts and at least 20% of successes and timeouts across all pages and screens.",
+      "gridPos": {
+        "x": 12,
+        "y": 33,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "grafanacloud-logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "sum(count_over_time({app=\"almonium_fe\",env=\"$env\"} |~ \"^rum page=\" | logfmt page,screen,metric,value | page=~\"$entry\" | screen=~\"$screen\" | metric=~\"BOOT_(OK|TIMEOUT)\" | value >= 5000 | __error__=\"\" [15m]))",
+          "legendFormat": "Slow starts",
+          "queryType": "range"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "sum(count_over_time({app=\"almonium_fe\",env=\"$env\"} |~ \"^rum page=\" | logfmt page,screen,metric,value | page=~\"$entry\" | screen=~\"$screen\" | metric=~\"BOOT_(OK|TIMEOUT)\" | __error__=\"\" [15m]))",
+          "legendFormat": "Successes and timeouts",
           "queryType": "range"
         }
       ],

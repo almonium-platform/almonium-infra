@@ -1499,6 +1499,80 @@
           }
         }
       ]
+    },
+    {
+      "uid": "alm-web-slow-starts",
+      "title": "Slow production website starts",
+      "condition": "E",
+      "for": "0s",
+      "noDataState": "OK",
+      "execErrState": "KeepLast",
+      "labels": {
+        "severity": "warning",
+        "project": "almonium"
+      },
+      "annotations": {
+        "summary": "In the last 15 minutes, {{ printf \"%.0f\" $values.C.Value }} of {{ printf \"%.0f\" $values.D.Value }} measured Almonium starts took at least 5 seconds.",
+        "description": "At least 3 starts were slow and the slow share reached 20% or more. This includes 15-second timeouts. Check slow starts against frontend releases, first byte and Chrome timings. Errors and early departures are excluded.",
+        "runbook_url": "https://almonium.grafana.net/d/almonium-web-performance/almonium-web-performance?var-env=prod&from=now-1h&to=now"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 900,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-logs",
+          "model": {
+            "refId": "A",
+            "expr": "sum(count_over_time({app=\"almonium_fe\", env=\"prod\"} |~ \"^rum page=\" | logfmt metric,value | metric=~\"BOOT_(OK|TIMEOUT)\" | value >= 5000 | __error__=\"\" [15m])) or vector(0)",
+            "queryType": "instant"
+          }
+        },
+        {
+          "refId": "B",
+          "relativeTimeRange": {
+            "from": 900,
+            "to": 0
+          },
+          "datasourceUid": "grafanacloud-logs",
+          "model": {
+            "refId": "B",
+            "expr": "sum(count_over_time({app=\"almonium_fe\", env=\"prod\"} |~ \"^rum page=\" | logfmt metric | metric=~\"BOOT_(OK|TIMEOUT)\" | __error__=\"\" [15m])) or vector(0)",
+            "queryType": "instant"
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last"
+          }
+        },
+        {
+          "refId": "D",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "D",
+            "type": "reduce",
+            "expression": "B",
+            "reducer": "last"
+          }
+        },
+        {
+          "refId": "E",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "E",
+            "type": "math",
+            "expression": "$C >= 3 && $D >= $C && 100 * $C >= 20 * $D"
+          }
+        }
+      ]
     }
   ]
 }

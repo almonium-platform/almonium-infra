@@ -171,8 +171,18 @@ Grafana checks production every minute over the last 15 minutes. The
 three starts failed and at least 5% of confirmed starts failed. Failures
 are `BOOT_SCRIPT` and `BOOT_ERROR`. The denominator includes both failures
 and `BOOT_OK`. Timeouts and exits stay visible on the dashboard.
+
+The separate `alm-web-slow-starts` warning uses the same window and email
+route. It counts `BOOT_OK` and `BOOT_TIMEOUT` samples taking at least
+5,000 ms. It fires when at least three are slow and they make up at least
+20% of all successes and timeouts. Errors and early departures are excluded.
+The elapsed time starts at navigation and can include time in a background
+tab. A timeout followed by a late success is counted once. Compare the
+Slow starts panel with the release markers and the Loading panel, where
+`BOOT_OK` shows the 75th percentile for successful starts.
+
 Run `GRAFANA_TOKEN=$(cat ~/.config/grafana-mcp/token) python3 grafana/tests/startup-failures.py`
-to exercise the condition with synthetic counts through Grafana's query
+to exercise both conditions with synthetic counts through Grafana's query
 API. The test writes no logs and sends no notifications.
 
 Nginx accepts empty POSTs at `/_rum` on Almonium hosts. It validates the entire
@@ -463,10 +473,10 @@ an upsert, and resources stay editable in the UI; export UI edits back here):
   PostgreSQL (connections, sizes, transactions, oldest open transaction, cache
   hits, deadlocks), host, per-container memory/CPU/restarts, RabbitMQ queues
   and dead letters, and outside-in uptime with TLS expiry;
-- `alerting/`: 32 rules in folder Almonium (critical: prod backend down,
+- `alerting/`: 33 rules in folder Almonium (critical: prod backend down,
   dictionary service down, public endpoint failing, telemetry silent, 5xx rate, disk, memory under 8%,
   PostgreSQL down; warning: memory under 20%, memory pressure, database or laptop backup overdue,
-  frontend startup failures, error logs, OOM kills, crash loops, heap per application and slot, DB pool
+  frontend startup failures and slow starts, error logs, OOM kills, crash loops, heap per application and slot, DB pool
   waits, dead letters, backlog, missing consumers, RabbitMQ alarms, TLS expiry,
   staging down, PostgreSQL connections, long transactions, deadlocks), sent
   by email to tech@almonium.com (critical repeats every 2 h, warnings 12 h). A rule
