@@ -113,7 +113,7 @@
       "id": 1,
       "type": "stat",
       "title": "Measured loads",
-      "description": "TTFB reports during the selected time range. These count documents opened, including reloads. A failed load that never runs the app cannot report.",
+      "description": "Documents that reached Angular and reported time to first byte. See startup outcomes for visits that ended earlier.",
       "gridPos": {
         "x": 0,
         "y": 0,
@@ -431,13 +431,164 @@
       "maxDataPoints": 160
     },
     {
+      "id": 11,
+      "type": "stat",
+      "title": "Startup outcomes",
+      "description": "First result per document in the selected time range. OK means Angular started. SCRIPT means a required module failed to load. ERROR means script execution or bootstrap failed. TIMEOUT means startup was still pending after 15 visible seconds. EXIT means the page was left before startup finished.",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 9,
+        "h": 7
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "grafanacloud-logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "sum by (metric) (count_over_time({app=\"almonium_fe\",env=\"$env\"} |~ \"^rum page=\" | logfmt page,screen,metric | page=~\"$entry\" | screen=~\"$screen\" | metric=~\"BOOT_(OK|SCRIPT|ERROR|TIMEOUT|EXIT)\" | __error__=\"\" [$__range]))",
+          "legendFormat": "{{metric}}",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal"
+      },
+      "maxDataPoints": 160
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Unfinished starts · 15 minutes",
+      "description": "Rolling counts by first observed outcome. Only SCRIPT and ERROR indicate an observed error. A timeout can recover. EXIT includes normal navigation away. Gaps mean there were no reports in that window.",
+      "gridPos": {
+        "x": 9,
+        "y": 4,
+        "w": 10,
+        "h": 7
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "grafanacloud-logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "sum by (metric) (count_over_time({app=\"almonium_fe\",env=\"$env\"} |~ \"^rum page=\" | logfmt page,screen,metric | page=~\"$entry\" | screen=~\"$screen\" | metric=~\"BOOT_(SCRIPT|ERROR|TIMEOUT|EXIT)\" | __error__=\"\" [15m]))",
+          "legendFormat": "{{metric}}",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 8,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 160
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "Homepage probe success",
+      "description": "External checks during the selected time range. Only production has a web probe. This measures reachability from the probe location, independent of browser reports and page or viewport filters.",
+      "gridPos": {
+        "x": 19,
+        "y": 4,
+        "w": 5,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "avg(avg_over_time(probe_success{job=\"Web prod\",env=\"$env\"}[$__range]))",
+          "instant": true,
+          "range": false,
+          "legendFormat": "Availability"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "noValue": "No probe"
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "maxDataPoints": 160
+    },
+    {
       "id": 6,
       "type": "timeseries",
       "title": "Loading · p75",
       "description": "Rolling 15 minutes. TTFB measures the first byte, FCP the first content and LCP the largest visible content.",
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 11,
         "w": 12,
         "h": 8
       },
@@ -488,7 +639,7 @@
       "description": "Rolling 15 minutes. Connection includes TLS. Reused connections can report zero. Request wait includes network and server time. Percentiles are independent and cannot be added.",
       "gridPos": {
         "x": 12,
-        "y": 4,
+        "y": 11,
         "w": 12,
         "h": 8
       },
@@ -569,7 +720,7 @@
       "description": "Rolling 15 minutes. INP includes interactions after client-side navigation, grouped under the original entry page.",
       "gridPos": {
         "x": 0,
-        "y": 12,
+        "y": 19,
         "w": 12,
         "h": 7
       },
@@ -620,7 +771,7 @@
       "description": "Rolling 15 minutes. CLS uses the first reported score when the page becomes hidden.",
       "gridPos": {
         "x": 12,
-        "y": 12,
+        "y": 19,
         "w": 12,
         "h": 7
       },
@@ -672,7 +823,7 @@
       "description": "Reports per rolling 15 minutes. INP needs an interaction. Some browsers only report a subset. Compact means up to 640 CSS pixels. Filters refer to the original page, including subsequent in-app navigation.",
       "gridPos": {
         "x": 0,
-        "y": 19,
+        "y": 26,
         "w": 24,
         "h": 7
       },

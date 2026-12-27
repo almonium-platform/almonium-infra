@@ -150,6 +150,14 @@ reads the frontend containers' existing Loki streams. Select production or
 staging and filter by the initial page group and viewport. The top row covers
 the selected time range. Trends use rolling 15-minute windows.
 
+The inline startup monitor sends at most one result per document. `BOOT_OK`
+means Angular started. `BOOT_SCRIPT` and `BOOT_ERROR` indicate a required
+script failed to load or code failed during startup. `BOOT_TIMEOUT` means
+15 seconds elapsed with the page visible and startup still pending.
+`BOOT_EXIT` records an early page departure. The last two are inconclusive.
+The production homepage probe also covers outages before HTML delivery
+from the probe's location. It cannot measure individual browser failures.
+
 Nginx accepts empty POSTs at `/_rum` on Almonium hosts. It validates the entire
 query against a fixed schema, rate limits valid reports, and writes only
 the approved fields to the dedicated log format. The environment comes from

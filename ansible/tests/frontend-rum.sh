@@ -19,6 +19,12 @@ report() {
 report 204 'TTFB&value=250&dns=10&connect=52&tls=24&wait=123' -H 'Sec-Fetch-Site: same-origin'
 report 204 'LCP&value=1220'
 report 204 'CLS&value=0.0123'
+for outcome in OK SCRIPT ERROR TIMEOUT EXIT; do
+  report 204 "BOOT_$outcome&value=15002"
+done
+report 400 'BOOT_UNKNOWN&value=1'
+report 400 'BOOT_ERROR&value=2&reason=private-message'
+report 400 'BOOT_SCRIPT&value=private-script'
 report 400 'INP&value=17' -H 'Sec-Fetch-Site: cross-site'
 report 400 'INP&value=17' -d private-body
 report 400 'INP&value=17&text=private-search'
@@ -29,7 +35,8 @@ report 400 'private-data&value=10'
 host=other.invalid report 404 'FCP&value=100'
 logs=$(docker logs "$id" 2>&1)
 if grep -q 'private-' <<<"$logs"; then echo 'Unexpected sensitive data in logs'; exit 1; fi
-test "$(grep -c '^rum ' <<<"$logs")" = 3
+test "$(grep -c '^rum ' <<<"$logs")" = 8
 grep -Fx 'rum page=landing screen=wide metric=TTFB value=250 dns=10 connect=52 tls=24 wait=123' <<<"$logs"
 grep -F 'metric=CLS value=0.0123 ' <<<"$logs"
+grep -F 'metric=BOOT_ERROR value=15002 ' <<<"$logs"
 echo 'Frontend performance collector checks passed'
