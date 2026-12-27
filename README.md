@@ -158,6 +158,15 @@ script failed to load or code failed during startup. `BOOT_TIMEOUT` means
 The production homepage probe also covers outages before HTML delivery
 from the probe's location. It cannot measure individual browser failures.
 
+Grafana checks production every minute over the last 15 minutes. The
+`alm-web-startup-failures` warning emails tech@almonium.com when at least
+three starts failed and at least 5% of confirmed starts failed. Failures
+are `BOOT_SCRIPT` and `BOOT_ERROR`. The denominator includes both failures
+and `BOOT_OK`. Timeouts and exits stay visible on the dashboard.
+Run `GRAFANA_TOKEN=$(cat ~/.config/grafana-mcp/token) python3 grafana/tests/startup-failures.py`
+to exercise the condition with synthetic counts through Grafana's query
+API. The test writes no logs and sends no notifications.
+
 Nginx accepts empty POSTs at `/_rum` on Almonium hosts. It validates the entire
 query against a fixed schema, rate limits valid reports, and writes only
 the approved fields to the dedicated log format. The environment comes from
@@ -446,10 +455,10 @@ an upsert, and resources stay editable in the UI; export UI edits back here):
   PostgreSQL (connections, sizes, transactions, oldest open transaction, cache
   hits, deadlocks), host, per-container memory/CPU/restarts, RabbitMQ queues
   and dead letters, and outside-in uptime with TLS expiry;
-- `alerting/`: 31 rules in folder Almonium (critical: prod backend down,
+- `alerting/`: 32 rules in folder Almonium (critical: prod backend down,
   dictionary service down, public endpoint failing, telemetry silent, 5xx rate, disk, memory under 8%,
   PostgreSQL down; warning: memory under 20%, memory pressure, database or laptop backup overdue,
-  error logs, OOM kills, crash loops, heap per application and slot, DB pool
+  frontend startup failures, error logs, OOM kills, crash loops, heap per application and slot, DB pool
   waits, dead letters, backlog, missing consumers, RabbitMQ alarms, TLS expiry,
   staging down, PostgreSQL connections, long transactions, deadlocks), sent
   by email to tech@almonium.com (critical repeats every 2 h, warnings 12 h). A rule
