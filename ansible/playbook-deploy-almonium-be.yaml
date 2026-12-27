@@ -132,6 +132,14 @@
         username: "{{ deploy_gh_actor }}"
         password: "{{ deploy_gh_token }}"
 
+    - name: Provide read-only library access before staging migrations
+      when: deploy_environment == "staging"
+      become: true
+      ansible.builtin.command:
+        cmd: docker exec -i postgres psql -Xwq -v ON_ERROR_STOP=1 -U postgres -d postgres
+        stdin: "{{ lookup('ansible.builtin.file', 'shared-library/install.sql') }}"
+      no_log: true
+
     - name: Deploy target slot
       ansible.builtin.import_role:
         name: deploy_almonium_be_slot

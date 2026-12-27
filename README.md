@@ -424,13 +424,31 @@ this order:
 
 The backends' old `lexicon` schemas stay where they are until a later backend
 release drops them; nothing reads them after step 5.
-The books exist once as well. Staging's backend reads production's processor
-(`deployments.staging.studio_url` in `ansible/vars/apps/almonium/vars.yaml`)
-and is read-only towards it (`books_read_only`): an import or a wanted book
-asked for on staging is refused by the backend, not made in production.
-Production's processor tells staging's backend of every publication,
-withdrawal and cover decision (`deployments.prod.api_mirror_urls` in
-`ansible/vars/apps/studio/vars.yaml`), so both show one library.
+
+### One published library
+
+Studio publishes to production alone. Staging reads book text from Studio
+with `books_read_only` enabled, and cover images from the public production
+API. The production API ranks title matches against its trigram index.
+Staging records its own demand, applies country restrictions and joins
+accounts, progress, purchases and requests in its own database.
+
+Before starting a staging slot, the backend playbook runs
+`ansible/files/shared-library/install.sql` inside the shared PostgreSQL
+container. It sets up `postgres_fdw` and a read-only login with explicit
+column grants. The password is generated inside PostgreSQL and stored in
+the server owner's mapping. Treat staging dumps as secrets. Neither
+application receives a second set of credentials. Run
+`bash ansible/files/shared-library/test.sh` to check access in a throwaway
+cluster.
+
+The production tables must exist before provisioning staging. Backend
+Liquibase owns the foreign table definitions in `almonium_staging`.
+For new columns, release production schema additions first, then add the
+grants here and the staging foreign columns in a later release. A restore
+must include the login and mapping together. If the login is lost, an
+administrator can drop the PUBLIC mapping on `published_library` in the
+restored staging database and rerun the backend deployment to recreate it.
 
 The studio resolves lexeme and sense ids by asking the dictionary service over
 HTTPS (`LEXICON_URL`, under "Secrets and access"); it has no login to the dictionary's database.

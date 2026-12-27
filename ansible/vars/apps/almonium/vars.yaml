@@ -41,8 +41,7 @@ deployments:
     deploy_environment: "staging"
     spring_profile: "staging"
     paddle_environment: "SANDBOX"
-    # Staging has no studio of its own: it reads production's library, which
-    # production's processor also announces to this backend (studio vars, api_mirror_urls).
+    # Staging reads the published catalogue through postgres_fdw and text from Studio.
     # Read-only, so nothing asked on staging is made, or paid for, in production.
     studio_url: "https://studio.almonium.com/api/v1"
     books_read_only: true

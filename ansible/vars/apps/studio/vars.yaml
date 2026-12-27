@@ -134,11 +134,8 @@ deployments:
   prod:
     hostname: "studio.almonium.com"
     almonium_api_url: "https://api.almonium.com/v1"
-    # Other backends told of every publication, withdrawal and cover decision, so that they
-    # show the same library. Staging's backend is one: it has no processor of its own. A
-    # mirror that fails is logged and holds nothing up; the factory, the rights check and
-    # the reports of an import go to almonium_api_url alone.
-    api_mirror_urls: ["https://staging.api.almonium.com/v1"]
+    # Publish once. Staging reads the same rows and serves covers from production.
+    api_mirror_urls: []
     # Nothing is promoted from here: there is one deployed studio (staging had its own until
     # 4 December 2026), and the laptop pushes to it.
     promotion_targets: []
