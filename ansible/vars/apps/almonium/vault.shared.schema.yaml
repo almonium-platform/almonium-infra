@@ -2,7 +2,6 @@ openai_key: ""
 openai_admin_key: ""
 rapid_api_key: ""
 wordnik_key: ""
-yandex_key: ""
 zepto_api_key: ""
 studio:
   publisher_secret: ""
