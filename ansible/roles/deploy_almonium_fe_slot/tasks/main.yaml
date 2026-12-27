@@ -178,6 +178,28 @@
       ansible.builtin.fail:
         msg: "Could not verify {{ fe_host }} on {{ fe_next }}. Restored the previous route."
 
+# Alloy reads PID 1 stdout. A docker exec's own stdout would go to the
+# deploy runner instead. An unavailable log sink must not undo a verified switch.
+- name: Record the frontend release for Grafana after public verification
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - "{{ fe_prefix }}_{{ fe_next }}"
+      - sh
+      - -c
+      - 'echo "$1" > /proc/1/fd/1'
+      - release
+      - "frontend_release env={{ deploy_environment }} slot={{ fe_next }} revision={{ deploy_image_tag[:40] }}"
+  register: fe_release_log
+  failed_when: false
+  changed_when: fe_release_log.rc == 0
+
+- name: Report a missing Grafana marker without interrupting cleanup
+  ansible.builtin.debug:
+    msg: "Could not record frontend release {{ deploy_image_tag }} in the container log."
+  when: fe_release_log.rc != 0
+
 # Also clean up a legacy container left running by an interrupted first switch.
 - name: Retire superseded containers after public verification
   community.docker.docker_container:

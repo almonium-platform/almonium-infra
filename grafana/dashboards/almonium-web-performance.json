@@ -582,13 +582,173 @@
       "maxDataPoints": 160
     },
     {
+      "id": 14,
+      "type": "stat",
+      "title": "Chrome journey success",
+      "description": "Frankfurt opens production in a fresh browser every five minutes, waits for Angular and clicks Pricing. The heading must appear without a full reload. The percentage covers the selected time range. Page and screen filters only affect real user reports.",
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 5,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "sum(sum_over_time(probe_success{job=\"Web browser prod\",env=\"$env\"}[$__range])) / sum(count_over_time(probe_success{job=\"Web browser prod\",env=\"$env\"}[$__range]))",
+          "instant": true,
+          "range": false,
+          "legendFormat": "Success"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "noValue": "No probe"
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "maxDataPoints": 160
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Chrome timing · Frankfurt",
+      "description": "A new browser visits production every five minutes. Journey includes browser startup and the Pricing interaction. Paint timings cover the homepage. These samples are separate from visitor measurements.",
+      "gridPos": {
+        "x": 5,
+        "y": 11,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "avg(avg_over_time(probe_duration_seconds{job=\"Web browser prod\",env=\"$env\"}[$__interval])) * 1000",
+          "legendFormat": "Journey",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "avg(avg_over_time(probe_browser_web_vital_fcp{job=\"Web browser prod\",env=\"$env\"}[$__interval]))",
+          "legendFormat": "First paint",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "avg(avg_over_time(probe_browser_web_vital_lcp{job=\"Web browser prod\",env=\"$env\"}[$__interval]))",
+          "legendFormat": "Largest paint",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 8,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 360,
+      "interval": "5m"
+    },
+    {
+      "id": 16,
+      "type": "logs",
+      "title": "Verified frontend releases",
+      "description": "Revision and slot at each successful public HTTPS check. Hover a purple chart marker for the full commit URL. Page and screen filters do not affect releases.",
+      "gridPos": {
+        "x": 17,
+        "y": 11,
+        "w": 7,
+        "h": 7
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "grafanacloud-logs"
+      },
+      "options": {
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true,
+        "enableLogDetails": true
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "{app=\"almonium_fe\",env=\"$env\"} |~ \"^frontend_release \" | logfmt revision | revision=~\"[0-9a-f]{40}\" | line_format \"{{.slot}} · {{.revision | trunc 10}}\"",
+          "queryType": "range",
+          "maxLines": 100
+        }
+      ]
+    },
+    {
       "id": 6,
       "type": "timeseries",
       "title": "Loading · p75",
       "description": "Rolling 15 minutes. TTFB measures the first byte, FCP the first content and LCP the largest visible content.",
       "gridPos": {
         "x": 0,
-        "y": 11,
+        "y": 18,
         "w": 12,
         "h": 8
       },
@@ -639,7 +799,7 @@
       "description": "Rolling 15 minutes. Connection includes TLS. Reused connections can report zero. Request wait includes network and server time. Percentiles are independent and cannot be added.",
       "gridPos": {
         "x": 12,
-        "y": 11,
+        "y": 18,
         "w": 12,
         "h": 8
       },
@@ -720,7 +880,7 @@
       "description": "Rolling 15 minutes. INP includes interactions after client-side navigation, grouped under the original entry page.",
       "gridPos": {
         "x": 0,
-        "y": 19,
+        "y": 26,
         "w": 12,
         "h": 7
       },
@@ -771,7 +931,7 @@
       "description": "Rolling 15 minutes. CLS uses the first reported score when the page becomes hidden.",
       "gridPos": {
         "x": 12,
-        "y": 19,
+        "y": 26,
         "w": 12,
         "h": 7
       },
@@ -823,7 +983,7 @@
       "description": "Reports per rolling 15 minutes. INP needs an interaction. Some browsers only report a subset. Compact means up to 640 CSS pixels. Filters refer to the original page, including subsequent in-app navigation.",
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 33,
         "w": 24,
         "h": 7
       },
@@ -867,5 +1027,25 @@
       },
       "maxDataPoints": 160
     }
-  ]
+  ],
+  "annotations": {
+    "list": [
+      {
+        "name": "Frontend releases",
+        "enable": true,
+        "hide": false,
+        "iconColor": "#B877D9",
+        "datasource": {
+          "type": "loki",
+          "uid": "grafanacloud-logs"
+        },
+        "expr": "{app=\"almonium_fe\",env=\"$env\"} |~ \"^frontend_release \" | logfmt revision | revision=~\"[0-9a-f]{40}\"",
+        "queryType": "range",
+        "maxLines": 500,
+        "titleFormat": "Frontend · {{env}} · {{slot}}",
+        "textFormat": "https://github.com/almonium-platform/almonium-fe/commit/{{revision}}",
+        "tagKeys": "env,slot"
+      }
+    ]
+  }
 }

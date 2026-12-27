@@ -150,6 +150,14 @@ reads the frontend containers' existing Loki streams. Select production or
 staging and filter by the initial page group and viewport. The top row covers
 the selected time range. Trends use rolling 15-minute windows.
 
+Purple markers on the time series identify frontend releases. After each
+verified switch the deploy role writes one `frontend_release` line to the
+new container's stdout. Alloy supplies the environment and slot labels.
+Hover a marker for the commit URL or expand the release list for the full
+revision. This includes redeployments and manual rollbacks by tag. Rejected
+candidates produce no marker. The log is best effort and shares Loki's
+14-day retention. A logging failure does not roll back a working release.
+
 The inline startup monitor sends at most one result per document. `BOOT_OK`
 means Angular started. `BOOT_SCRIPT` and `BOOT_ERROR` indicate a required
 script failed to load or code failed during startup. `BOOT_TIMEOUT` means
@@ -472,10 +480,26 @@ production API): `api`, `almonium.com`, `books`, the staging API, the famsub
 API (`api.famsub.almonium.com`, added 2026-12-02) and the dictionary service
 (`lexicon.almonium.com`, added 2026-12-03), about 83k of the free tier's 100k
 monthly executions. Checks labelled `env=prod` feed the critical
-"Public endpoint failing" alert. The checks live in Grafana (Testing &
-synthetics > Synthetics), not in this repository; the Editor service-account
+"Public endpoint failing" alert. The HTTP checks live in Grafana (Testing &
+synthetics > Synthetics), outside this repository; the Editor service-account
 token can also manage them through the data-source proxy
 (`/api/datasources/proxy/uid/dg1nb0xt1d1xcc/sm/check/list`, `.../check/add`).
+
+The separate `Web browser prod` check runs in Frankfurt every five minutes
+with a 55-second timeout. A fresh Chromium browser must reach Angular's live
+homepage, click Pricing and render the new heading without a full reload.
+The check sets Global Privacy Control and intercepts analytics and RUM
+requests. Its production label puts it under the existing critical
+`Public endpoint failing` rule. The web performance dashboard shows success,
+journey duration and paint times independently of visitor traffic.
+One location uses 8,928 scheduled browser executions in a 31-day month.
+
+Run the journey locally with `k6 run grafana/synthetic/frontend.js` using k6
+v2 and Chrome. Run `python3 grafana/tests/frontend-browser.py` to test
+provisioning. After editing the script or schedule, run
+`GRAFANA_TOKEN=$(cat ~/.config/grafana-mcp/token) python3 grafana/synthetic/apply.py`.
+It updates the named browser check independently of `grafana/apply.sh`.
+The latter applies dashboard and alert changes.
 
 PostgreSQL statistics come from Alloy's built-in collector, logged in as the
 role `monitoring` (`postgres_monitoring_role` in the DB vars). It holds

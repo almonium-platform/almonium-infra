@@ -55,6 +55,11 @@ deploy() {
   ansible-playbook -i localhost, tests/frontend-slot.yaml \
     -e "test_id=$id test_dir=$tmp test_port=$port version=$1 deploy_image_tag=$2-staging" "${@:3}"
 }
+check_marker() {
+  local markers
+  markers=$(docker logs "${id}_$1" 2>&1 | grep '^frontend_release ')
+  [[ $markers == "frontend_release env=staging slot=$1 revision=$2" ]]
+}
 rev2=$(printf 'a%.0s' {1..40})
 rev3=$(printf 'b%.0s' {1..40})
 sleep 2
@@ -71,19 +76,23 @@ test ! -e "$tmp/routes/$id.yaml"
 get '' | grep -q main-v1
 deploy v2 "$rev2"
 get '' | grep -q main-v2
+check_marker blue "$rev2"
 [[ $(get chunk-v1000000.js) == v1 ]]
 [[ $(get media/font-v1000000.woff2) == v1 ]]
 if deploy broken "$rev3" >"$tmp/bad" 2>&1; then exit 1; fi
 grep -q 'Frontend preparation failed' "$tmp/bad" || { cat "$tmp/bad"; exit 1; }
 get '' | grep -q main-v2
+check_marker blue "$rev2"
 cp "$tmp/routes/$id.yaml" "$tmp/saved"
 # The wrong probe path serves the current slot's JS instead of its HTML.
 if deploy v3 "$rev3" -e "fe_probe=https://localhost:$port/chunk-v2000000.js" >"$tmp/rollback" 2>&1; then exit 1; fi
 grep -q 'Restored the previous route' "$tmp/rollback" || { cat "$tmp/rollback"; exit 1; }
 cmp "$tmp/routes/$id.yaml" "$tmp/saved"
 get '' | grep -q main-v2
+check_marker blue "$rev2"
 deploy v3 "$rev3"
 get '' | grep -q main-v3
+check_marker green "$rev3"
 [[ $(get chunk-v2000000.js) == v2 ]]
 [[ $(curl -sS --cacert "$tmp/cert.pem" -o /dev/null -w '%{http_code}' "https://localhost:$port/chunk-v1000000.js") == 404 ]]
 test "$(docker inspect -f '{{.State.Running}}' "${id}_green")" = true
