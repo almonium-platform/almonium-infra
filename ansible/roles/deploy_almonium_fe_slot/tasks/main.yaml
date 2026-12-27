@@ -1,0 +1,187 @@
+- name: Ensure the watched route directory exists
+  ansible.builtin.file:
+    path: "{{ fe_dynamic_dir }}"
+    state: directory
+    mode: "0755"
+  become: true
+
+# The file is both Traefik's configuration and the slot record. Never advance a
+# second pointer that could be left behind by an interrupted deployment.
+- name: Check for a file route
+  ansible.builtin.stat:
+    path: "{{ fe_route }}"
+  register: fe_route_stat
+
+- name: Keep the entire previous route for rollback
+  ansible.builtin.slurp:
+    src: "{{ fe_route }}"
+  register: fe_saved
+  when: fe_route_stat.stat.exists
+
+- name: Read the active slot or start alongside the original label router
+  ansible.builtin.set_fact:
+    fe_active: >-
+      {{ (fe_saved.content | b64decode | from_yaml).http.middlewares[fe_router].headers.customResponseHeaders['X-Almonium-Deploy-Slot']
+         if fe_route_stat.stat.exists else 'legacy' }}
+
+- name: Refuse to replace an ambiguous slot
+  ansible.builtin.assert:
+    that:
+      - fe_active in ['blue', 'green']
+      - >-
+        (fe_saved.content | b64decode | from_yaml).http.services[fe_router].loadBalancer.servers[0].url
+        == 'http://' ~ fe_prefix ~ '_' ~ fe_active ~ ':80'
+  when: fe_route_stat.stat.exists
+
+- name: Select the inactive container
+  ansible.builtin.set_fact:
+    fe_next: "{{ 'green' if fe_active == 'blue' else 'blue' }}"
+    fe_previous: "{{ fe_prefix if fe_active == 'legacy' else fe_prefix ~ '_' ~ fe_active }}"
+
+- name: Inspect the previous frontend
+  community.docker.docker_container_info:
+    name: "{{ fe_previous }}"
+  register: fe_old
+
+- name: Start and check the candidate before changing public traffic
+  block:
+    - name: Start the inactive slot on the private proxy network
+      community.docker.docker_container:
+        name: "{{ fe_prefix }}_{{ fe_next }}"
+        image: "{{ fe_image }}"
+        pull: "{{ fe_pull }}"
+        recreate: true
+        restart_policy: unless-stopped
+        networks:
+          - name: "{{ fe_network }}"
+        labels:
+          traefik.enable: "false"
+        volumes:
+          - "{{ fe_config }}:/etc/nginx/conf.d/default.conf:ro"
+      register: fe_candidate
+
+    - name: Read the homepage directly on the Docker bridge
+      ansible.builtin.uri:
+        url: "{{ fe_private_url }}/"
+        use_proxy: false
+        headers:
+          Host: "{{ fe_host }}"
+          Accept-Encoding: identity
+        return_content: true
+      register: fe_home
+      retries: 8
+      delay: 1
+      until: fe_home.status | default(0) == 200
+
+    - name: Require the Angular shell and its hashed script and stylesheet
+      ansible.builtin.assert:
+        that:
+          - "'<app-root' in fe_home.content"
+          - fe_home.content is search('main-[a-zA-Z0-9_-]+[.]js')
+          - fe_home.content is search('styles-[a-zA-Z0-9_-]+[.]css')
+
+    - name: Check the candidate's own assets before adding the fallback
+      ansible.builtin.uri:
+        url: "{{ fe_private_url }}/{{ item }}"
+        use_proxy: false
+        method: HEAD
+      loop:
+        - "{{ fe_home.content | regex_search('main-[a-zA-Z0-9_-]+[.]js') }}"
+        - "{{ fe_home.content | regex_search('styles-[a-zA-Z0-9_-]+[.]css') }}"
+
+    # Copy only one generation. The fallback lives outside html, so the next
+    # deployment cannot copy it forward. Only hashed paths use it in Nginx.
+    - name: Preserve bundles requested by tabs opened before the switch
+      ansible.builtin.shell: |
+        set -euo pipefail
+        docker exec "$NEXT" mkdir -p /usr/share/nginx/previous
+        docker cp "$OLD:/usr/share/nginx/html/." - | docker cp - "$NEXT:/usr/share/nginx/previous/"
+      args:
+        executable: /bin/bash
+      environment:
+        OLD: "{{ fe_previous }}"
+        NEXT: "{{ fe_prefix }}_{{ fe_next }}"
+      when: fe_old.exists
+  vars:
+    fe_private_url: "http://{{ fe_candidate.container.NetworkSettings.Networks[fe_network].IPAddress }}"
+  rescue:
+    - name: Discard the failed candidate
+      community.docker.docker_container:
+        name: "{{ fe_prefix }}_{{ fe_next }}"
+        state: absent
+    - name: Stop before switching traffic
+      ansible.builtin.fail:
+        msg: "Frontend preparation failed at {{ ansible_failed_task.name }}. The route was not changed."
+
+- name: Switch and confirm through the public hostname
+  block:
+    - name: Atomically replace the watched route
+      ansible.builtin.template:
+        src: route.yaml.j2
+        dest: "{{ fe_route }}"
+        mode: "0644"
+      become: true
+
+    - name: Require the candidate's slot, revision and exact HTML over HTTPS
+      ansible.builtin.uri:
+        url: "{{ fe_probe }}"
+        headers:
+          Accept-Encoding: identity
+        return_content: true
+        follow_redirects: none
+        timeout: 5
+      delegate_to: localhost
+      register: fe_live
+      retries: "{{ fe_probe_retries }}"
+      delay: 2
+      until:
+        - fe_live.status | default(0) == 200
+        - fe_live.x_almonium_deploy_slot | default('') == fe_next
+        - fe_live.x_almonium_revision | default('') == deploy_image_tag[:40]
+        - fe_live.content == fe_home.content
+  rescue:
+    - name: Restore the exact route including the previous revision
+      ansible.builtin.copy:
+        content: "{{ fe_saved.content | b64decode }}"
+        dest: "{{ fe_route }}"
+        mode: "0644"
+      become: true
+      when: fe_route_stat.stat.exists
+
+    - name: Return traffic to the original Docker labels on first deployment
+      ansible.builtin.file:
+        path: "{{ fe_route }}"
+        state: absent
+      become: true
+      when: not fe_route_stat.stat.exists
+
+    - name: Confirm rollback before removing the candidate
+      ansible.builtin.uri:
+        url: "{{ fe_probe }}"
+        follow_redirects: none
+        timeout: 5
+      delegate_to: localhost
+      register: fe_restored
+      retries: "{{ fe_probe_retries }}"
+      delay: 2
+      until:
+        - fe_restored.status | default(0) == 200
+        - fe_restored.x_almonium_deploy_slot | default('legacy') == fe_active
+      when: fe_old.exists
+
+    - name: Remove the rejected slot
+      community.docker.docker_container:
+        name: "{{ fe_prefix }}_{{ fe_next }}"
+        state: absent
+
+    - name: Report the failed rollout
+      ansible.builtin.fail:
+        msg: "Could not verify {{ fe_host }} on {{ fe_next }}. Restored the previous route."
+
+# Also clean up a legacy container left running by an interrupted first switch.
+- name: Retire superseded containers after public verification
+  community.docker.docker_container:
+    name: "{{ item }}"
+    state: absent
+    stop_timeout: 20
+  loop: "{{ [fe_previous, fe_prefix] | unique }}"

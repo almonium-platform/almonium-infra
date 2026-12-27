@@ -1,0 +1,11 @@
+fe_host: "{{ 'almonium.com' if deploy_environment == 'prod' else 'staging.almonium.com' }}"
+fe_image: "ghcr.io/almonium-platform/almonium-fe:{{ deploy_image_tag }}"
+fe_pull: always
+fe_network: proxy-net
+fe_prefix: "almonium_fe_{{ deploy_environment }}"
+fe_router: "almonium-fe-{{ deploy_environment }}"
+fe_dynamic_dir: /home/almonium/traefik_dynamic
+fe_route: "{{ fe_dynamic_dir }}/{{ fe_router }}.yaml"
+fe_config: /home/almonium/infra/nginx-configs/spa.conf
+fe_probe: "https://{{ fe_host }}/"
+fe_probe_retries: 15

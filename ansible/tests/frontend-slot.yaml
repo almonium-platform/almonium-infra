@@ -1,0 +1,22 @@
+# Called only by frontend-slot.sh against its disposable network and TLS endpoint.
+- hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_become: false
+    deploy_environment: staging
+    fe_host: localhost
+    fe_prefix: "{{ test_id }}"
+    fe_router: "{{ test_id }}"
+    fe_network: "{{ test_id }}"
+    fe_dynamic_dir: "{{ test_dir }}/routes"
+    fe_config: "{{ playbook_dir }}/../../nginx-configs/spa.conf"
+    fe_image: "{{ test_id }}:{{ version }}"
+    fe_pull: never
+    fe_probe: "https://localhost:{{ test_port }}/"
+    fe_probe_retries: 4
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ test_dir }}/cert.pem"
+  roles:
+    - deploy_almonium_fe_slot

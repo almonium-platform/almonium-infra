@@ -109,6 +109,22 @@ opens its file whatever the rules say.
   credentials. Backend deployments use blue/green slots and a health check. If
   Docker on the host is managed by Snap, start it locally first with
   `sudo snap start docker`.
+- The Almonium frontend alternates between `almonium_fe_<environment>_blue`
+  and `almonium_fe_<environment>_green` on `proxy-net`. Its active slot and
+  commit live in `~/traefik_dynamic/almonium-fe-<environment>.yaml`. The first
+  deployment leaves the original Docker label route running under the new
+  file route until the switch succeeds.
+  The playbook checks the homepage, main script and stylesheet directly,
+  then copies the previous build outside the new web root. Only requests for
+  missing hashed bundles or media can reach that copy. It replaces the route
+  atomically and checks the public HTTPS slot, revision and homepage bytes
+  before retiring the old container. A failed check restores the saved route
+  and verifies it before removing the candidate. If that verification also
+  fails, both containers stay available for investigation.
+  To roll back a completed deployment, run the frontend workflow for that
+  environment with a known good `<commit>-staging` or `<commit>-prod` image tag.
+  Run `bash ansible/tests/frontend-slot.sh` on Linux with Docker, Ansible and
+  `community.docker` to rehearse the migration, failures and switch locally.
 - The Almonium backend's pipeline starts **production's new slot while staging
   is being deployed** (since 25 December 2026) and switches production's
   traffic once staging is up. "Up" is read from outside: a deployment may pass

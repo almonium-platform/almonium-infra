@@ -1,0 +1,22 @@
+http:
+  routers:
+    {{ fe_router }}:
+      rule: "Host(`{{ fe_host }}`)"
+      # Win over the original label route until the first verified handover.
+      priority: 1000
+      entryPoints: [websecure]
+      service: {{ fe_router }}
+      middlewares: [{{ fe_router }}]
+      tls:
+        certResolver: porkbun
+  services:
+    {{ fe_router }}:
+      loadBalancer:
+        servers:
+          - url: "http://{{ fe_prefix }}_{{ fe_next }}:80"
+  middlewares:
+    {{ fe_router }}:
+      headers:
+        customResponseHeaders:
+          X-Almonium-Deploy-Slot: "{{ fe_next }}"
+          X-Almonium-Revision: "{{ deploy_image_tag[:40] }}"
