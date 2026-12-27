@@ -1,0 +1,720 @@
+{
+  "uid": "almonium-web-performance",
+  "title": "Almonium web performance",
+  "tags": [
+    "almonium",
+    "frontend"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "5m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "editable": true,
+  "description": "Browser measurements by entry page and screen width. The 75th percentile is the value at or below which three quarters of samples fall.",
+  "templating": {
+    "list": [
+      {
+        "name": "env",
+        "label": "Environment",
+        "type": "custom",
+        "query": "prod,staging",
+        "current": {
+          "value": "prod",
+          "text": "prod"
+        },
+        "options": [
+          {
+            "text": "prod",
+            "value": "prod",
+            "selected": true
+          },
+          {
+            "text": "staging",
+            "value": "staging",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "name": "entry",
+        "label": "Entry page",
+        "type": "custom",
+        "query": "landing,books,discover,other",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [
+          {
+            "text": "All",
+            "value": "$__all",
+            "selected": true
+          },
+          {
+            "text": "landing",
+            "value": "landing",
+            "selected": false
+          },
+          {
+            "text": "books",
+            "value": "books",
+            "selected": false
+          },
+          {
+            "text": "discover",
+            "value": "discover",
+            "selected": false
+          },
+          {
+            "text": "other",
+            "value": "other",
+            "selected": false
+          }
+        ],
+        "includeAll": true,
+        "allValue": ".*"
+      },
+      {
+        "name": "screen",
+        "label": "Viewport",
+        "type": "custom",
+        "query": "compact,wide",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [
+          {
+            "text": "All",
+            "value": "$__all",
+            "selected": true
+          },
+          {
+            "text": "compact",
+            "value": "compact",
+            "selected": false
+          },
+          {
+            "text": "wide",
+            "value": "wide",
+            "selected": false
+          }
+        ],
+        "includeAll": true,
+        "allValue": ".*"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Measured loads",
+      "description": "TTFB reports during the selected time range. These count documents opened, including reloads. A failed load that never runs the app cannot report.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "grafanacloud-logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "sum by (metric) (count_over_time({app=\"almonium_fe\",env=\"$env\"} |~ \"^rum page=\" | logfmt page,screen,metric | page=~\"$entry\" | screen=~\"$screen\" | metric=~\"TTFB\" | __error__=\"\" [$__range]))",
+          "legendFormat": "Loads",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "maxDataPoints": 160
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "First byte · p75",
+      "description": "TTFB. From navigation start until the document starts arriving. Across the selected time range. Check sample counts before interpreting the result.",
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "grafanacloud-logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "quantile_over_time(0.75, {app=\"almonium_fe\",env=\"$env\"} |~ \"^rum page=\" | logfmt page,screen,metric,value | page=~\"$entry\" | screen=~\"$screen\" | metric=~\"TTFB\" | unwrap value | __error__=\"\" [$__range]) by (metric)",
+          "legendFormat": "TTFB",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 801,
+                "color": "orange"
+              },
+              {
+                "value": 1801,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "maxDataPoints": 160
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Largest paint · p75",
+      "description": "LCP. Time until the largest visible content appears. Across the selected time range. Check sample counts before interpreting the result.",
+      "gridPos": {
+        "x": 9,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "grafanacloud-logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "quantile_over_time(0.75, {app=\"almonium_fe\",env=\"$env\"} |~ \"^rum page=\" | logfmt page,screen,metric,value | page=~\"$entry\" | screen=~\"$screen\" | metric=~\"LCP\" | unwrap value | __error__=\"\" [$__range]) by (metric)",
+          "legendFormat": "LCP",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 2501,
+                "color": "orange"
+              },
+              {
+                "value": 4001,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "maxDataPoints": 160
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Interaction latency · p75",
+      "description": "INP. How long the browser takes to paint a response to an interaction. Requires an interaction and browser support. Across the selected time range. Check sample counts before interpreting the result.",
+      "gridPos": {
+        "x": 14,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "grafanacloud-logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "quantile_over_time(0.75, {app=\"almonium_fe\",env=\"$env\"} |~ \"^rum page=\" | logfmt page,screen,metric,value | page=~\"$entry\" | screen=~\"$screen\" | metric=~\"INP\" | unwrap value | __error__=\"\" [$__range]) by (metric)",
+          "legendFormat": "INP",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 201,
+                "color": "orange"
+              },
+              {
+                "value": 501,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "maxDataPoints": 160
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Layout shift · p75",
+      "description": "CLS. Unitless measure of unexpected movement on the page. Lower is better. Across the selected time range. Check sample counts before interpreting the result.",
+      "gridPos": {
+        "x": 19,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "grafanacloud-logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "quantile_over_time(0.75, {app=\"almonium_fe\",env=\"$env\"} |~ \"^rum page=\" | logfmt page,screen,metric,value | page=~\"$entry\" | screen=~\"$screen\" | metric=~\"CLS\" | unwrap value | __error__=\"\" [$__range]) by (metric)",
+          "legendFormat": "CLS",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 4,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 0.1001,
+                "color": "orange"
+              },
+              {
+                "value": 0.2501,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "maxDataPoints": 160
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Loading · p75",
+      "description": "Rolling 15 minutes. TTFB measures the first byte, FCP the first content and LCP the largest visible content.",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "grafanacloud-logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "quantile_over_time(0.75, {app=\"almonium_fe\",env=\"$env\"} |~ \"^rum page=\" | logfmt page,screen,metric,value | page=~\"$entry\" | screen=~\"$screen\" | metric=~\"TTFB|FCP|LCP\" | unwrap value | __error__=\"\" [15m]) by (metric)",
+          "legendFormat": "{{metric}}",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 8,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 160
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Where time goes before the first byte · p75",
+      "description": "Rolling 15 minutes. Connection includes TLS. Reused connections can report zero. Request wait includes network and server time. Percentiles are independent and cannot be added.",
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "grafanacloud-logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "quantile_over_time(0.75, {app=\"almonium_fe\",env=\"$env\"} |~ \"^rum page=\" | logfmt page,screen,metric,dns | page=~\"$entry\" | screen=~\"$screen\" | metric=~\"TTFB\" | unwrap dns | __error__=\"\" [15m]) by (metric)",
+          "legendFormat": "DNS",
+          "queryType": "range"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "quantile_over_time(0.75, {app=\"almonium_fe\",env=\"$env\"} |~ \"^rum page=\" | logfmt page,screen,metric,connect | page=~\"$entry\" | screen=~\"$screen\" | metric=~\"TTFB\" | unwrap connect | __error__=\"\" [15m]) by (metric)",
+          "legendFormat": "Connection",
+          "queryType": "range"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "quantile_over_time(0.75, {app=\"almonium_fe\",env=\"$env\"} |~ \"^rum page=\" | logfmt page,screen,metric,tls | page=~\"$entry\" | screen=~\"$screen\" | metric=~\"TTFB\" | unwrap tls | __error__=\"\" [15m]) by (metric)",
+          "legendFormat": "TLS",
+          "queryType": "range"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "quantile_over_time(0.75, {app=\"almonium_fe\",env=\"$env\"} |~ \"^rum page=\" | logfmt page,screen,metric,wait | page=~\"$entry\" | screen=~\"$screen\" | metric=~\"TTFB\" | unwrap wait | __error__=\"\" [15m]) by (metric)",
+          "legendFormat": "Request wait",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 8,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 160
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Interaction latency · p75",
+      "description": "Rolling 15 minutes. INP includes interactions after client-side navigation, grouped under the original entry page.",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "grafanacloud-logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "quantile_over_time(0.75, {app=\"almonium_fe\",env=\"$env\"} |~ \"^rum page=\" | logfmt page,screen,metric,value | page=~\"$entry\" | screen=~\"$screen\" | metric=~\"INP\" | unwrap value | __error__=\"\" [15m]) by (metric)",
+          "legendFormat": "INP",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 8,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 160
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Layout shift · p75",
+      "description": "Rolling 15 minutes. CLS uses the first reported score when the page becomes hidden.",
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "grafanacloud-logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "quantile_over_time(0.75, {app=\"almonium_fe\",env=\"$env\"} |~ \"^rum page=\" | logfmt page,screen,metric,value | page=~\"$entry\" | screen=~\"$screen\" | metric=~\"CLS\" | unwrap value | __error__=\"\" [15m]) by (metric)",
+          "legendFormat": "CLS",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 4,
+          "custom": {
+            "fillOpacity": 8,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 160
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Samples by metric",
+      "description": "Reports per rolling 15 minutes. INP needs an interaction. Some browsers only report a subset. Compact means up to 640 CSS pixels. Filters refer to the original page, including subsequent in-app navigation.",
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "grafanacloud-logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "sum by (metric) (count_over_time({app=\"almonium_fe\",env=\"$env\"} |~ \"^rum page=\" | logfmt page,screen,metric | page=~\"$entry\" | screen=~\"$screen\" | metric=~\"TTFB|FCP|LCP|INP|CLS\" | __error__=\"\" [15m]))",
+          "legendFormat": "{{metric}}",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 8,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 160
+    }
+  ]
+}

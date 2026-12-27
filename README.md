@@ -143,6 +143,20 @@ The GitHub workflows in this repository cover the shared stacks and personal
 services. The application deployment playbooks are kept here so application
 repositories can invoke the same server-side conventions.
 
+## Browser performance
+
+The [web performance dashboard](https://almonium.grafana.net/d/almonium-web-performance/almonium-web-performance)
+reads the frontend containers' existing Loki streams. Select production or
+staging and filter by the initial page group and viewport. The top row covers
+the selected time range. Trends use rolling 15-minute windows.
+
+Nginx accepts empty POSTs at `/_rum` on Almonium hosts. It validates the entire
+query against a fixed schema, rate limits valid reports, and writes only
+the approved fields to the dedicated log format. The environment comes from
+the container. Do not use the combined access log for these requests.
+Run `bash ansible/tests/frontend-rum.sh` to check the schema and log output.
+The web client owns the matching sender and a copy of the Nginx configuration.
+
 ## Secrets and access
 
 - Encrypted `vault*.yaml` files are committed. Their matching `*.schema.yaml`
