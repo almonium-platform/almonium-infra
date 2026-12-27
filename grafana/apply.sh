@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Push the dashboards, alert rules, contact point and notification policy in
+# Push the dashboards, alert rules, contact points and notification policy in
 # this directory to Grafana Cloud. Idempotent: every call is an upsert.
 #
 #   GRAFANA_TOKEN=<service-account token, Editor role> ./grafana/apply.sh
@@ -18,7 +18,7 @@ api() {
     -H "Authorization: Bearer $GRAFANA_TOKEN" \
     -H "Content-Type: application/json" \
     -H "X-Disable-Provenance: true" \
-    ${body:+--data-binary "@$body"}
+    ${body:+--data-binary "@$body"} || return
   echo
 }
 
@@ -27,10 +27,13 @@ curl -sS -o /dev/null -w "folder: %{http_code}\n" -X POST "$GRAFANA_URL/api/fold
   -H "Authorization: Bearer $GRAFANA_TOKEN" -H "Content-Type: application/json" \
   -d '{"uid":"almonium","title":"Almonium"}'
 
-# Contact point: update if present, else create.
-if ! api PUT /api/v1/provisioning/contact-points/almonium-email "$dir/alerting/contact-point.json" 2>/dev/null; then
-  api POST /api/v1/provisioning/contact-points "$dir/alerting/contact-point.json"
-fi
+# Contact points: update if present, else create. The policy below names them.
+for point in "$dir"/alerting/contact-point*.json; do
+  uid="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["uid"])' "$point")"
+  if ! api PUT "/api/v1/provisioning/contact-points/$uid" "$point" 2>/dev/null; then
+    api POST /api/v1/provisioning/contact-points "$point"
+  fi
+done
 
 api PUT /api/v1/provisioning/policies "$dir/alerting/notification-policy.json"
 

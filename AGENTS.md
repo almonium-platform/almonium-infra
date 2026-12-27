@@ -70,6 +70,11 @@ GRAFANA_TOKEN=$(cat ~/.config/grafana-mcp/token) grafana/apply.sh
 - Rules live in `grafana/alerting/rules-critical.json` and
   `rules-warning.json` (folder `Almonium`); each file is one rule group and is
   replaced as a whole. Keep `execErrState: KeepLast` on new rules.
+- A warning mails when it starts and never when it ends, and more of the same
+  alert waits an hour (`contact-point-warnings.json`, the `warning` route in
+  `notification-policy.json`). A critical alert also mails when it is over. A
+  used-up AI plan has no alert: it is normal, and the Studio dashboard shows it
+  (the owner, 27 December 2026).
 - An edit made in the Grafana UI is overwritten by the next run. Copy it back
   into the file first.
 - The script calls the Grafana API over HTTPS, so an agent sandbox must allow

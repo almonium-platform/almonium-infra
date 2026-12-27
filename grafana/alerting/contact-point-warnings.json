@@ -1,0 +1,10 @@
+{
+  "uid": "almonium-email-warnings",
+  "name": "Almonium email, warnings",
+  "type": "email",
+  "settings": {
+    "addresses": "tech@almonium.com",
+    "singleEmail": true
+  },
+  "disableResolveMessage": true
+}

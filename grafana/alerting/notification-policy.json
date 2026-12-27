@@ -18,6 +18,17 @@
         ]
       ],
       "repeat_interval": "2h"
+    },
+    {
+      "receiver": "Almonium email, warnings",
+      "object_matchers": [
+        [
+          "severity",
+          "=",
+          "warning"
+        ]
+      ],
+      "group_interval": "1h"
     }
   ]
 }
