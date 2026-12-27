@@ -433,6 +433,12 @@ API. The production API ranks title matches against its trigram index.
 Staging records its own demand, applies country restrictions and joins
 accounts, progress, purchases and requests in its own database.
 
+The laptop has no database link. It reads published metadata through
+the production API using `LIBRARY_READER_SECRET` (the production Almonium
+vault's `library_reader_secret`). This key authorizes only the library
+reader route. A rotation also needs the new value in the local backend's
+ignored `.env`. Keep the Studio publisher secret off developer machines.
+
 Before starting a staging slot, the backend playbook runs
 `ansible/files/shared-library/install.sql` inside the shared PostgreSQL
 container. It sets up `postgres_fdw` and a read-only login with explicit

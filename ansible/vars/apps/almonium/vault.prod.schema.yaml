@@ -34,3 +34,6 @@ studio:
     admin_username: ""
     admin_email: ""
     admin_password: ""
+
+# Signs only the library metadata reads from developer machines.
+library_reader_secret: ""

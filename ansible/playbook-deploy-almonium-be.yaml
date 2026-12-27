@@ -65,6 +65,14 @@
           - almonium_shared.studio.publisher_secret | string | length >= 32
         fail_msg: "Almonium Studio publication secret is incomplete."
 
+    - name: Require a separate key for library readers
+      when: deploy_environment == 'prod'
+      no_log: true
+      ansible.builtin.assert:
+        that:
+          - almonium_env.library_reader_secret | string | length >= 32
+          - almonium_env.library_reader_secret != almonium_shared.studio.publisher_secret
+
     - name: Validate audio bucket credentials
       ansible.builtin.assert:
         that:

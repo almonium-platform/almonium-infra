@@ -47,6 +47,9 @@ services:
 
       GOOGLE_SERVICE_ACCOUNT_KEY_BASE64: "{{ almonium_env.google_service_account_key_base64 }}"
       ALMONIUM_STUDIO_PUBLISHER_SECRET: "{{ almonium_shared.studio.publisher_secret }}"
+{% if deploy_environment == 'prod' %}
+      LIBRARY_READER_SECRET: {{ almonium_env.library_reader_secret | to_json }}
+{% endif %}
       ALMONIUM_STUDIO_URL: "{{ app_cfg.studio_url }}"
       ALMONIUM_BOOKS_READ_ONLY: "{{ (app_cfg.books_read_only | default(false)) | string | lower }}"
 
