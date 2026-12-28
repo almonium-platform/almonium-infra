@@ -16,15 +16,22 @@
 - name: Name the reserve host and the live host
   ansible.builtin.set_fact:
     reserve_host: "{{ groups[reserve_group] | first }}"
+    # what this host lends: the common numbers, with its own over them
+    reserve_lends: >-
+      {{ studio.shared.reserve
+         | combine((studio.shared.reserve_own | default({})).get(reserve_group, {})) }}
     live_address: "{{ inventory_hostname }}"
     live_user: "{{ ansible_user | default('almonium') }}"
     reserve_project_dir: "/home/almonium/deploy_slots/almonium-studio_{{ deploy_environment }}/reserve"
-    reserve_places: "{{ studio.shared.reserve.ask_places | int }}"
-    reserve_plan_places: "{{ studio.shared.reserve.plan_places | int }}"
-    reserve_align_places: "{{ studio.shared.reserve.align_places | int }}"
-    reserve_text_places: "{{ studio.shared.reserve.text_places | int }}"
     # the release's own name when a release brought us here, a new one for a reserve-only run
     reserve_release: "{{ plans_release | default('r' ~ now(utc=true).strftime('%Y%m%d%H%M%S')) }}"
+
+- name: Read how many places this reserve lends
+  ansible.builtin.set_fact:
+    reserve_places: "{{ reserve_lends.ask_places | int }}"
+    reserve_plan_places: "{{ reserve_lends.plan_places | int }}"
+    reserve_align_places: "{{ reserve_lends.align_places | int }}"
+    reserve_text_places: "{{ reserve_lends.text_places | int }}"
 
 - name: Make the reserve's key, if it has none
   ansible.builtin.command:

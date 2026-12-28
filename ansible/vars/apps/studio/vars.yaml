@@ -13,7 +13,11 @@ shared:
     live: "2g"
     sync: "2g"
     clock: "512m"
-    plans: "8g"
+    # A book job makes as many chapters at a time as this limit and the server's free memory
+    # have room for (the studio's jobs/side_by_side.py; until 28 December 2026 three, whatever
+    # stood free), up to 65% of the limit: some 60 calls of 0.06-0.12 GB. The limit was 8g
+    # from the days of one call a job, with 15 GB of this host standing free.
+    plans: "12g"
     asks: "6g"
     asks_live: "3g"
     planner: "2g"
@@ -129,6 +133,18 @@ shared:
     consumer_priority: 10
     db_port: "56432"
     broker_port: "56720"
+  # What one reserve host lends otherwise than the numbers above, by its inventory group.
+  # altair (4 cores, 24 GB) runs nothing else, and the numbers above were set for the host of
+  # the live site: on 28 December 2026 it stood at a load of 0.2 with 20 GB free, and a day
+  # before 92 Codex calls at once filled its 6g for questions while the rest stood empty. The
+  # limits together are more than the machine: every worker stops at 3 to 4.5 GB free on the
+  # server (the studio's jobs/places.py and jobs/side_by_side.py), whatever its own limit.
+  reserve_own:
+    altair:
+      ask_places: 48
+      plan_places: 30
+      memory_limit: "12g"
+      plans_memory_limit: "16g"
 
 deployments:
   prod:
@@ -154,7 +170,7 @@ deployments:
     # `planner` loop reads the meters and starts the next book (studio
     # catalog/factory.py). The Codex and Claude programs and their sign-ins live on the host,
     # put there by the owner (`codex login`, `claude auth login`), and are mounted in at their
-    # own paths. `plan_places` jobs at a time, each making one call at a time: on 2026-12-01
+    # own paths. `plan_places` jobs at a time, each making as many calls as there is room for: on 2026-12-01
     # about 28 Codex calls at once froze this host. Staging has none of this.
     plans:
       # the host account that owns the sign-ins, with the image's group so media can be read.
