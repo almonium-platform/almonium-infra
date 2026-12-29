@@ -40,7 +40,7 @@ ALTER ROLE almonium_library_reader SET default_transaction_read_only = on;
 ALTER ROLE almonium_library_reader SET statement_timeout = '15s';
 GRANT CONNECT ON DATABASE almonium TO almonium_library_reader;
 GRANT USAGE ON SCHEMA public TO almonium_library_reader;
-GRANT SELECT (id, title, author, publication_year, language, word_count, original_book_id, translator, edition_slug, work_slug, source_hash, cover_url, original_language, cefr_level, edition_type, description, withdrawn_at, edition_note, chapter_count, adapts_to, literary_register, level_provisional, vocabulary, spelling, spelling_updated, outline)
+GRANT SELECT (id, title, author, publication_year, language, word_count, original_book_id, translator, edition_slug, work_slug, source_hash, cover_url, original_language, cefr_level, edition_type, description, withdrawn_at, edition_note, chapter_count, adapts_to, literary_register, level_provisional, vocabulary, spelling, spelling_updated, outline, sample)
     ON public.book TO almonium_library_reader;
 GRANT SELECT (id, wikidata_id, gutenberg_id, title, original_title, original_language, publication_year, author_display, authors, popularity, work_slug, production_status, production_free_from, updated_at, publisher, literary, series_wikidata_id, series_title, series_position, found_publication_year)
     ON public.catalog_work TO almonium_library_reader;

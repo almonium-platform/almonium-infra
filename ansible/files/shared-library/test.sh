@@ -20,7 +20,7 @@ query postgres almonium <<'SQL'
 CREATE TABLE user_core (id int);
 CREATE TABLE catalog_search (query text);
 CREATE TABLE sense_comparison_request (user_id int);
-CREATE TABLE book (id text, title text, author text, publication_year text, language text, word_count text, original_book_id text, translator text, edition_slug text, work_slug text, source_hash text, cover_url text, original_language text, cefr_level text, edition_type text, description text, withdrawn_at text, edition_note text, chapter_count text, adapts_to text, literary_register text, level_provisional text, vocabulary text, spelling text, spelling_updated text, outline text);
+CREATE TABLE book (id text, title text, author text, publication_year text, language text, word_count text, original_book_id text, translator text, edition_slug text, work_slug text, source_hash text, cover_url text, original_language text, cefr_level text, edition_type text, description text, withdrawn_at text, edition_note text, chapter_count text, adapts_to text, literary_register text, level_provisional text, vocabulary text, spelling text, spelling_updated text, outline text, sample text);
 CREATE TABLE catalog_work (id text, wikidata_id text, gutenberg_id text, title text, original_title text, original_language text, publication_year text, author_display text, authors text, popularity text, work_slug text, production_status text, production_free_from text, updated_at text, publisher text, literary text, series_wikidata_id text, series_title text, series_position text, found_publication_year text);
 CREATE TABLE catalog_title (id text, catalog_work_id text, text text, language text, kind text, normalized text);
 CREATE TABLE catalog_alias (normalized text, catalog_work_id text, created_by_user_id int);
