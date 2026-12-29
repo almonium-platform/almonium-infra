@@ -12,7 +12,7 @@ curl -fsS --retry 5 --retry-all-errors "$base/" >/dev/null
 report() {
   local status
   status=$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H "Host: ${host:-almonium.com}" \
-    -H 'User-Agent: private-agent' -H 'Referer: https://almonium.com/?text=private-word' \
+    -A private-agent -H 'Referer: https://almonium.com/?text=private-word' \
     -H 'Cookie: private-token' "$base/_rum?page=landing&screen=wide&metric=$2" "${@:3}")
   if [[ $status != "$1" ]]; then echo "Expected $1 for $2, got $status"; exit 1; fi
 }
@@ -21,6 +21,10 @@ report 204 'LCP&value=1220'
 report 204 'CLS&value=0.0123'
 for outcome in OK SCRIPT ERROR TIMEOUT EXIT; do
   report 204 "BOOT_$outcome&value=15002"
+done
+# Crawlers are answered but not logged; the count below stays at 8.
+for crawler in 'compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm' 'compatible; Googlebot/2.1; +http://www.google.com/bot.html'; do
+  report 204 'BOOT_SCRIPT&value=10' -A "Mozilla/5.0 ($crawler)"
 done
 report 400 'BOOT_UNKNOWN&value=1'
 report 400 'BOOT_ERROR&value=2&reason=private-message'

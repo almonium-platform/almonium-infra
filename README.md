@@ -189,6 +189,8 @@ Nginx accepts empty POSTs at `/_rum` on Almonium hosts. It validates the entire
 query against a fixed schema, rate limits valid reports, and writes only
 the approved fields to the dedicated log format. The environment comes from
 the container. Do not use the combined access log for these requests.
+Reports from the crawlers in `$almonium_scraper` get a 204 and are not logged,
+so a page that breaks only for a crawler does not show up here.
 Run `bash ansible/tests/frontend-rum.sh` to check the schema and log output.
 The web client owns the matching sender and a copy of the Nginx configuration.
 
