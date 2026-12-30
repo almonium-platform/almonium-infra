@@ -15,10 +15,21 @@ commands for an explicitly authorized production release. Check server capacity
 and the Studio queue first. Keep other releases and pushes paused until it finishes.
 
 ```sh
-scripts/release all develop
+scripts/release studio develop --verify-only
+scripts/release mobile develop --verify-only
+scripts/release studio develop
+scripts/release mobile develop
 scripts/release backend develop
 scripts/release frontend develop
+scripts/release web develop
+scripts/release all develop
 ```
+
+**Scope change.** `all` releases Studio, backend, frontend and the internal phone
+update in that order. Use `web` for the previous backend and frontend pair.
+`--verify-only` runs the builds and tests, and for mobile reads EAS fingerprints
+and exports both bundles locally. It skips workflow cancellation, image transfer,
+deployment, paid native builds and publication.
 
 The command fetches the pushed develop tips from the adjacent application
 checkouts. Git and the GitHub API must work. No Actions runner, registry token
@@ -35,7 +46,26 @@ for staging and production. Images are streamed over SSH to the application host
 Ansible verifies the Docker image ID, architecture and revision before starting
 the candidate. These images stay local to the hosts and have no GHCR attestations.
 
-Before staging, the command cancels queued develop push deployments through
+Studio has one live environment. It runs Ruff, pytest, the Django migration and
+system checks, and the Studio Dockerfile on Altair. Allow space for the worker
+image and time for its transfer. The controller needs PyYAML, the `and` SSH
+alias, SSH access as almonium on all three hosts using ~/.ssh/oracle, and SHARED
+and PROD vault passwords. The playbook verifies all copies before migrating
+on the live host and switching the web slot. It then rotates the reserve workers.
+The normal worker drain and reserve failure handling apply. Check the recap for
+rescued tasks and the worker dashboard if any reserve failed.
+
+Mobile uses Node 22 on Altair for `npm run check`. On the controller install
+Node and npm and sign in to the Almonium Expo account with
+`npx --yes eas-cli@28.5.0 login` or export EXPO_TOKEN. The command uses a
+disposable clone under ~/.cache/almonium-release, excluding uncommitted edits
+and local .env files. For each platform whose fingerprint differs from its last
+finished preview build, it requests a new EAS preview binary and waits for it.
+This can consume build credits. It publishes the staging variant to the Expo
+develop channel, prints Expo links and leaves mobile main alone. A changed
+native runtime needs the new preview binary. Store submission is separate.
+
+Before deploying each component, the command cancels queued develop push deployments through
 the selected commit. It stops on a concurrent manual or running release or a
 changed branch. It checks the public revision after each slot switch, deploys
 the backend before the frontend and fast-forwards each main pointer only after

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Build trusted develop commits on Altair and promote through the normal slot roles."""
+"""Build trusted develop commits on Altair, then deploy via Ansible or Expo."""
 import argparse
 import fcntl
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -11,7 +12,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-WORKFLOWS = {"be": "staging-pipeline", "fe": "deploy-staging"}
+WORKFLOWS = {"be": "staging-pipeline.yaml", "fe": "deploy-staging.yaml",
+             "studio": "prod-pipeline.yaml", "mobile": "develop-to-phone.yml"}
 
 
 def run(*args, **kwargs):
@@ -31,6 +33,9 @@ def git(app, *args):
 
 
 def target(app):
+    if app == "mobile":
+        git(app, "fetch", "origin", "develop")
+        return git(app, "rev-parse", "origin/develop")
     git(app, "fetch", "origin", "develop", "main")
     sha = git(app, "rev-parse", "origin/develop")
     git(app, "merge-base", "--is-ancestor", "origin/main", sha)
@@ -61,6 +66,12 @@ def build(app, sha):
             run("ssh", "altair", f"cd {directory} && bash -s -- {app} {sha}", stdin=script)
     finally:
         run("ssh", "altair", f"sudo -n rm -rf -- {directory}")
+    if app == "be":
+        run("ssh", "altair",
+            "sudo -n docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "
+            "-v almonium-trivy:/root/.cache aquasec/trivy:0.76.0 image --image-src docker "
+            "--no-progress --scanners vuln --pkg-types os --severity CRITICAL,HIGH "
+            f"--ignore-unfixed --exit-code 1 almonium-be:{sha}")
 
 
 def config_id(manifest):
@@ -76,12 +87,13 @@ def config_id(manifest):
     return "sha256:" + match[1]
 
 
-def transfer(image):
+def transfer(image, destinations=("oci",)):
     save = f"sudo -n docker save --platform linux/arm64 {image}"
     manifest = read("ssh", "altair", f"bash -o pipefail -c '{save} | tar -xOf - manifest.json'")
     image_id = config_id(manifest)
     export = f"bash -o pipefail -c '{save} | gzip -1'"
-    stream(["ssh", "altair", export], ["ssh", "oci", "docker load"])
+    for host in destinations:
+        stream(["ssh", "altair", export], ["ssh", host, "docker load"])
     return image_id
 
 
@@ -102,7 +114,7 @@ def guard(app, sha, cancel=False):
         for job in active:
             if not (cancel and job["status"] == "queued" and job["event"] == "push"
                     and job["head_branch"] == "develop"
-                    and job["path"] == f".github/workflows/{WORKFLOWS[app]}.yaml"):
+                    and job["path"] == f".github/workflows/{WORKFLOWS[app]}"):
                 raise RuntimeError(f"Concurrent run {job['html_url']}")
             git(app, "merge-base", "--is-ancestor", job["head_sha"], sha)
         if attempt == 0:
@@ -138,7 +150,12 @@ def deploy(app, sha, env, image_id):
             if app == "be":
                 run(*args, "playbook-tidy-almonium-be-slots.yaml", cwd=ROOT / "ansible")
             raise
-    domain = "api.almonium.com/v1/actuator/health" if app == "be" else "almonium.com/"
+    verify_live(app, sha, env, image_id)
+
+
+def verify_live(app, sha, env, image_id):
+    domain = {"be": "api.almonium.com/v1/actuator/health", "fe": "almonium.com/",
+              "studio": "studio.almonium.com/healthz/"}[app]
     url = "https://" + ("staging." if env == "staging" else "") + domain
     headers = read("curl", "-fsS", "--max-time", "20", "-D", "-", "-o", "/dev/null", url)
     if f"x-almonium-revision: {sha}" not in headers.lower().splitlines():
@@ -146,13 +163,28 @@ def deploy(app, sha, env, image_id):
     print(f"{env} {app} live {sha} ({image_id})", flush=True)
 
 
+def studio(sha):
+    import yaml
+
+    topology = yaml.safe_load((ROOT / "ansible/group_vars/all/vars.yaml").read_text())
+    live = topology["studio_live_host"]
+    groups = [live, *topology["studio_reserve_hosts"]]
+    aliases = {"andromeda": "and", "almonium": "oci", "altair": "altair"}
+    # Altair has the tagged build already. Check every copy before Django migrates.
+    hosts = [f"almonium@{aliases[group]}" for group in groups if group != "altair"]
+    image_id = transfer(f"almonium-studio:{sha}", hosts)
+    guard("studio", sha, cancel=True)
+    with tempfile.TemporaryDirectory() as directory:
+        run("ansible-playbook", "-i", "inventory/hosts.ini", "--limit", live,
+            "--private-key", Path.home() / ".ssh/oracle", "-e", f"target_host={live}",
+            "-e", "deploy_environment=prod", "-e", f"release_revision={sha}",
+            "-e", f"release_id={image_id}", *vault_args(directory, "prod"),
+            "playbook-deploy-almonium-studio.yaml", cwd=ROOT / "ansible")
+    verify_live("studio", sha, "prod", image_id)
+    git("studio", "push", "origin", f"{sha}:refs/heads/main")
+
+
 def promote(app, sha):
-    if app == "be":
-        run("ssh", "altair",
-            "sudo -n docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "
-            "-v almonium-trivy:/root/.cache aquasec/trivy:0.76.0 image --image-src docker "
-            "--no-progress --scanners vuln --pkg-types os --severity CRITICAL,HIGH "
-            f"--ignore-unfixed --exit-code 1 almonium-be:{sha}")
     images = {}
     for env in ("staging", "prod"):
         tag = sha if app == "be" else f"{sha}-{env}"
@@ -163,22 +195,92 @@ def promote(app, sha):
     git(app, "push", "origin", f"{sha}:refs/heads/main")
 
 
+def eas(directory, *args, **environment):
+    result = subprocess.check_output(
+        ["npx", "--yes", "eas-cli@28.5.0", *args, "--json"],
+        cwd=directory, text=True, env={**os.environ, "CI": "1", **environment})
+    return json.loads(result)
+
+
+def mobile_platforms(directory):
+    needed = []
+    for platform in ("android", "ios"):
+        params = ("--platform", platform, "--build-profile", "preview")
+        current = eas(directory, "fingerprint:generate", *params)["hash"]
+        if not current:
+            raise RuntimeError(f"No native fingerprint for {platform}")
+        builds = eas(directory, "build:list", *params, "--channel", "develop",
+                     "--status", "finished", "--limit", "1", "--non-interactive")
+        latest = (builds[0].get("fingerprint") or {}).get("hash") if builds else None
+        if current != latest:
+            needed.append(platform)
+        print(platform, "needs a preview build" if current != latest else "matches preview", flush=True)
+    return needed
+
+
+def mobile(sha, verify_only):
+    # Keep the Expo login off the worker and local edits out of EAS uploads.
+    cache = Path.home() / ".cache" / "almonium-release"
+    cache.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=cache) as directory:
+        run("git", "clone", "--quiet", "--local", "--no-checkout", repo("mobile"), directory)
+        run("git", "checkout", "--quiet", "--detach", sha, cwd=directory)
+        run("npm", "ci", cwd=directory, env={**os.environ, "CI": "1"})
+        needed = mobile_platforms(directory)
+        env = dict(APP_VARIANT="staging", EXPO_PUBLIC_GIT_SHA=sha)
+        if verify_only:
+            for platform in ("android", "ios"):
+                run("npx", "--no-install", "expo", "export", "--platform", platform,
+                    "--max-workers", "2", "--output-dir", "dist/" + platform,
+                    cwd=directory, env={**os.environ, "CI": "1", **env})
+            return
+        guard("mobile", sha, cancel=True)
+        for platform in needed:
+            result = eas(directory, "build", "--platform", platform, "--profile", "preview",
+                         "--wait", "--non-interactive")
+            if not result or result[0]["status"].upper() != "FINISHED":
+                raise RuntimeError(f"Preview build failed for {platform}")
+            print(f"https://expo.dev/accounts/almonium/projects/almonium/builds/{result[0]['id']}")
+        guard("mobile", sha)
+        message = git("mobile", "log", "-1", "--format=%s", sha)[:120]
+        updates = eas(directory, "update", "--channel", "develop", "--environment", "preview",
+                      "--message", message, "--non-interactive", **env)
+        groups = {item["group"] for item in updates}
+        if len(groups) != 1 or not all(groups) or {item["platform"] for item in updates} != {"ios", "android"}:
+            raise RuntimeError("Expected one Expo update group covering iOS and Android")
+        print(f"https://expo.dev/accounts/almonium/projects/almonium/updates/{groups.pop()}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("component", choices=["backend", "frontend", "all"])
+    components = {"backend": ["be"], "frontend": ["fe"], "studio": ["studio"],
+                  "mobile": ["mobile"], "web": ["be", "fe"],
+                  "all": ["studio", "be", "fe", "mobile"]}
+    parser.add_argument("component", choices=components,
+                        help="all includes Studio and Expo; web selects backend and frontend")
+    parser.add_argument("--verify-only", action="store_true",
+                        help="Build and test without cancelling workflows, deploying or publishing")
     parser.add_argument("branch", choices=["develop"])
     options = parser.parse_args()
-    apps = {"backend": ["be"], "frontend": ["fe"], "all": ["be", "fe"]}[options.component]
-    if read("git", "-C", ROOT, "status", "--porcelain"):
+    apps = components[options.component]
+    if not options.verify_only and read("git", "-C", ROOT, "status", "--porcelain"):
         parser.error("Use a clean infrastructure checkout")
     lock_path = Path(read("git", "-C", ROOT, "rev-parse", "--absolute-git-dir")) / "direct-release.lock"
     with lock_path.open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         revisions = {app: target(app) for app in apps}
         for app, sha in revisions.items():
+            print(f"Checking {app} {sha} on Altair", flush=True)
             build(app, sha)
         for app, sha in revisions.items():
-            promote(app, sha)
+            if app == "mobile":
+                mobile(sha, options.verify_only)
+            elif options.verify_only:
+                continue
+            elif app == "studio":
+                studio(sha)
+            else:
+                promote(app, sha)
 
 
 if __name__ == "__main__":

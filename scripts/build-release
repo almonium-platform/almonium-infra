@@ -6,6 +6,21 @@ build() {
     sudo -n docker build --label "org.opencontainers.image.revision=$sha" -t "almonium-$app:$sha$1" .
 }
 case "$app" in
+studio)
+    "${docker_run[@]}" -v almonium-pip:/root/.cache/pip python:3.12 bash -ec '
+        python -m pip install -e ".[dev,lexicon]"
+        ruff check src tests
+        ruff format --check src tests
+        pytest -n 2
+        python manage.py makemigrations --check --dry-run
+        python manage.py check'
+    build ''
+    ;;
+mobile)
+    "${docker_run[@]}" -e CI=true -v almonium-npm:/root/.npm node:22-bookworm bash -ec '
+        npm ci
+        npm run check'
+    ;;
 be)
     "${docker_run[@]}" --network host -v /var/run/docker.sock:/var/run/docker.sock \
         -v almonium-maven:/root/.m2 eclipse-temurin:25-jdk bash -ec 'apt-get update -qq; apt-get install -y unzip curl; ./mvnw -B verify'

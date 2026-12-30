@@ -13,6 +13,26 @@
   ansible.builtin.assert:
     that:
       - transferred.images | length == 1
-      - transferred.images[0].Id == release_id
       - transferred.images[0].Architecture == 'arm64'
       - transferred.images[0].Config.Labels['org.opencontainers.image.revision'] == release_revision
+
+# Docker with containerd identifies an image by its index. In that case compare
+# the ARM64 config digest from the export, just as the builder does.
+- name: Verify the image configuration when Docker reports an index ID
+  when: transferred.images[0].Id != release_id
+  block:
+    - name: Read the ARM64 export manifest
+      ansible.builtin.shell: |
+        set -eo pipefail
+        docker image save --platform linux/arm64 {{ release_image | quote }} | tar -xOf - manifest.json
+      args:
+        executable: /bin/bash
+      check_mode: false
+      changed_when: false
+      register: release_manifest
+
+    - name: Require the exact configuration and layer hashes from the builder
+      ansible.builtin.assert:
+        that:
+          - (release_manifest.stdout | from_json | length) == 1
+          - (release_manifest.stdout | from_json | first).Config == 'blobs/sha256/' ~ release_id[7:]

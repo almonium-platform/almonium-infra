@@ -40,7 +40,7 @@
       ansible.builtin.assert:
         that:
           - deploy_environment in ["prod", "staging"]
-          - (deploy_image_digest | default('')) is match('^sha256:[0-9a-f]{64}$')
+          - release_id is defined or (deploy_image_digest | default('')) is match('^sha256:[0-9a-f]{64}$')
           - almonium_env.studio.db.password | string | length > 0
           - almonium_shared.lexicon.asker_secret | string | length >= 32
           - almonium_env.studio.rabbitmq.password | string | length > 0
@@ -51,6 +51,18 @@
           - almonium_shared.studio.promotion_secrets[deploy_environment] | string | length >= 32
         fail_msg: "Studio deployment inputs or environment vault values are incomplete."
 
+    - name: Check the direct release on the live host and every reserve before migrations
+      ansible.builtin.include_tasks:
+        file: tasks/release-image.yaml
+        apply:
+          delegate_to: "{{ groups[release_group] | first }}"
+      vars:
+        release_image: "almonium-studio:{{ release_revision }}"
+      loop: "{{ [studio_live_host] + studio_reserve_hosts }}"
+      loop_control:
+        loop_var: release_group
+      when: release_id is defined
+
     - name: Select deployment configuration
       ansible.builtin.set_fact:
         app_cfg: "{{ studio.deployments[deploy_environment] }}"
@@ -60,7 +72,8 @@
           {{ (studio_standby | default(false) | bool)
              or (group_names | first) != studio_live_host }}
         deploy_image_reference: >-
-          ghcr.io/almonium-platform/almonium-studio@{{ deploy_image_digest }}
+          {{ 'almonium-studio:' ~ release_revision if release_id is defined
+             else 'ghcr.io/almonium-platform/almonium-studio@' ~ deploy_image_digest }}
 
   tasks:
     # The reserve (group_vars, studio_reserve_hosts) lends its processors to the live studio.
@@ -140,6 +153,7 @@
           {%- endif -%}
 
     - name: Log in to GitHub Container Registry
+      when: release_id is not defined
       community.docker.docker_login:
         registry: ghcr.io
         username: "{{ deploy_gh_actor }}"
@@ -172,7 +186,7 @@
             route_slot: "{{ deploy_slot }}"
             # the image's own label, so a re-deploy by digest names its commit too
             route_revision: >-
-              {{ ((pull_result.image.Config.Labels | default({}, true))
+              {{ release_revision if release_id is defined else ((pull_result.image.Config.Labels | default({}, true))
                   ['org.opencontainers.image.revision']) | default('') }}
           become: true
 

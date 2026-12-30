@@ -1,6 +1,7 @@
 import json
 import runpy
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, call, patch
@@ -68,6 +69,63 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(scope["deploy"].call_args_list, [
                 call("be", SHA, "staging", "id"), call("be", SHA, "prod", "id")])
             scope["git"].assert_called_once_with("be", "push", "origin", f"{SHA}:refs/heads/main")
+
+    def test_verify_only_all_does_not_deploy_or_publish(self):
+        lock_dir = self.enterContext(tempfile.TemporaryDirectory())
+        with patch.dict(scope, read=Mock(return_value=lock_dir),
+                        target=Mock(return_value=SHA), build=Mock(), studio=Mock(),
+                        promote=Mock(), mobile=Mock()), patch("sys.argv", ["release", "all", "develop", "--verify-only"]):
+            release["main"]()
+            self.assertEqual(scope["build"].call_args_list, [
+                call(app, SHA) for app in ("studio", "be", "fe", "mobile")])
+            scope["mobile"].assert_called_once_with(SHA, True)
+            scope["promote"].assert_not_called()
+            scope["studio"].assert_not_called()
+
+    def test_studio_preloads_both_other_hosts_and_verifies_production(self):
+        with patch.dict(scope, guard=Mock(), transfer=Mock(return_value="id"), vault_args=Mock(return_value=[]),
+                        run=Mock(), git=Mock(), verify_live=Mock()):
+            release["studio"](SHA)
+            scope["transfer"].assert_called_once_with(
+                f"almonium-studio:{SHA}", ["almonium@and", "almonium@oci"])
+            scope["guard"].assert_called_once_with("studio", SHA, cancel=True)
+            self.assertIn("target_host=andromeda", scope["run"].call_args.args)
+            scope["verify_live"].assert_called_once_with("studio", SHA, "prod", "id")
+            scope["git"].assert_called_once_with("studio", "push", "origin", f"{SHA}:refs/heads/main")
+
+    def test_mobile_needs_only_mismatched_or_missing_builds(self):
+        with patch.dict(scope, eas=Mock(side_effect=[
+                {"hash": "a"}, [{"fingerprint": {"hash": "a"}}], {"hash": "b"}, []])):
+            self.assertEqual(release["mobile_platforms"]("work"), ["ios"])
+
+    def test_mobile_update_uses_preview_and_never_moves_main(self):
+        responses = [[{"status": "FINISHED", "id": "new"}],
+                     [{"platform": os, "group": "one"} for os in ("ios", "android")]]
+        with patch.dict(scope, eas=Mock(side_effect=responses), run=Mock(), guard=Mock(),
+                        mobile_platforms=Mock(return_value=["ios"]), git=Mock(return_value="test")):
+            release["mobile"](SHA, False)
+            build, update = scope["eas"].call_args_list
+            self.assertEqual(build.args[1:6], ("build", "--platform", "ios", "--profile", "preview"))
+            self.assertEqual(update.args[1:6], ("update", "--channel", "develop", "--environment", "preview"))
+            self.assertEqual(update.kwargs, {"APP_VARIANT": "staging", "EXPO_PUBLIC_GIT_SHA": SHA})
+            self.assertEqual(scope["guard"].call_count, 2)
+            scope["git"].assert_called_once_with("mobile", "log", "-1", "--format=%s", SHA)
+
+    def test_mobile_native_failure_stops_update(self):
+        with patch.dict(scope, eas=Mock(return_value=[{"status": "ERRORED"}]), run=Mock(),
+                        guard=Mock(), mobile_platforms=Mock(return_value=["android"])):
+            with self.assertRaisesRegex(RuntimeError, "Preview build failed"):
+                release["mobile"](SHA, False)
+            self.assertEqual(scope["eas"].call_count, 1)
+
+    def test_mobile_rehearsal_only_exports(self):
+        with patch.dict(scope, run=Mock(), guard=Mock(), eas=Mock(),
+                        mobile_platforms=Mock(return_value=["android"])):
+            release["mobile"](SHA, True)
+            scope["eas"].assert_not_called()
+            scope["guard"].assert_not_called()
+            exports = [c.args for c in scope["run"].call_args_list if "export" in c.args]
+            self.assertEqual([args[5] for args in exports], ["android", "ios"])
 
 
 if __name__ == "__main__":

@@ -164,8 +164,8 @@
     username: "{{ deploy_gh_actor }}"
     password: "{{ deploy_gh_token }}"
   when: >-
-    (reserve_places | int > 0) or (reserve_plan_places | int > 0)
-    or (reserve_align_places | int > 0) or (reserve_text_places | int > 0)
+    release_id is not defined and ((reserve_places | int > 0) or (reserve_plan_places | int > 0)
+    or (reserve_align_places | int > 0) or (reserve_text_places | int > 0))
   delegate_to: "{{ reserve_host }}"
 
 - name: Pull the release's image on the reserve
@@ -177,8 +177,8 @@
   delay: 10
   until: reserve_pull is succeeded
   when: >-
-    (reserve_places | int > 0) or (reserve_plan_places | int > 0)
-    or (reserve_align_places | int > 0) or (reserve_text_places | int > 0)
+    release_id is not defined and ((reserve_places | int > 0) or (reserve_plan_places | int > 0)
+    or (reserve_align_places | int > 0) or (reserve_text_places | int > 0))
   delegate_to: "{{ reserve_host }}"
 
 # A changed image or number of places replaces the container, which first finishes the
