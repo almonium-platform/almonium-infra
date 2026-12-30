@@ -9,7 +9,28 @@
           - deploy_environment in ['staging', 'prod']
           - deploy_image_tag is match('^[0-9a-f]{40}-' ~ deploy_environment ~ '$')
 
+    - name: Check independently built frontend
+      ansible.builtin.include_tasks: tasks/release-image.yaml
+      vars:
+        release_revision: "{{ deploy_image_tag[:40] }}"
+        release_image: "almonium-fe:{{ deploy_image_tag }}"
+      when: release_id is defined
+
+    - name: Select independently built frontend
+      ansible.builtin.set_fact:
+        fe_image: "almonium-fe:{{ deploy_image_tag }}"
+        fe_pull: never
+      when: release_id is defined
+
+    - name: Install the matching SPA routes for the new container
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../nginx-configs/spa.conf"
+        dest: /home/almonium/infra/nginx-configs/spa.conf
+        mode: "0644"
+      when: release_id is defined
+
     - name: Log in to GitHub Container Registry
+      when: release_id is not defined
       community.docker.docker_login:
         registry: ghcr.io
         username: "{{ deploy_gh_actor }}"

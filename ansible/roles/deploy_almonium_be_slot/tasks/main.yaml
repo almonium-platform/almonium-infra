@@ -33,6 +33,7 @@
   become: true
 
 - name: Pull Docker image
+  when: release_id is not defined
   community.docker.docker_image:
     name: "{{ deploy_image_reference }}"
     source: pull

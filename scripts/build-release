@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+app=$1 sha=$2
+docker_run=(sudo -n docker run --rm --cpus=3 --memory=7g -v "$PWD:/src" -w /src)
+build() {
+    sudo -n docker build --label "org.opencontainers.image.revision=$sha" -t "almonium-$app:$sha$1" .
+}
+case "$app" in
+be)
+    "${docker_run[@]}" --network host -v /var/run/docker.sock:/var/run/docker.sock \
+        -v almonium-maven:/root/.m2 eclipse-temurin:25-jdk bash -ec 'apt-get update -qq; apt-get install -y unzip curl; ./mvnw -B verify'
+    build ''
+    ;;
+fe)
+    "${docker_run[@]}" --shm-size=1g -e CI=true -v almonium-npm:/root/.npm node:26.14.0-bookworm bash -ec '
+        npm ci
+        npx playwright install --with-deps chromium
+        # Karma launches Chromium as the container root. Keep this wrapper in the container.
+        export CHROME_BIN=/tmp/karma-chromium
+        echo "#!/bin/sh" > "$CHROME_BIN"
+        browser=$(node -p "require(\"playwright\").chromium.executablePath()")
+        # The landing prerender explicitly requests the Chrome channel.
+        mkdir -p /opt/google/chrome
+        ln -s "$browser" /opt/google/chrome/chrome
+        echo "exec $browser --no-sandbox \"\$@\"" >> "$CHROME_BIN"
+        chmod +x "$CHROME_BIN"
+        npm run lint
+        npm run test:ci
+        npm audit --omit=dev --audit-level=high
+        for config in staging production; do
+            npm run build -- --configuration "$config"
+            export E2E_DIST=dist/almonium-fe/browser
+            node scripts/prerender-landing.mjs "$E2E_DIST"
+            if [[ $config == staging ]]; then npm run test:e2e; fi
+            mv dist "dist-$config"
+        done'
+    for env in staging prod; do
+        config=$env
+        if [[ $env == prod ]]; then config=production; fi
+        mv "dist-$config" dist
+        build "-$env"
+        mv dist "dist-$config"
+    done
+    ;;
+*) exit 2 ;;
+esac

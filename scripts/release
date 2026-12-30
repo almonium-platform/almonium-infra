@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Build trusted develop commits on Altair and promote through the normal slot roles."""
+import argparse
+import fcntl
+import json
+import re
+import shlex
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = {"be": "staging-pipeline", "fe": "deploy-staging"}
+
+
+def run(*args, **kwargs):
+    subprocess.run(args, check=True, **kwargs)
+
+
+def read(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+
+def repo(app):
+    return ROOT.parent / f"almonium-{app}"
+
+
+def git(app, *args):
+    return read("git", "-C", repo(app), *args)
+
+
+def target(app):
+    git(app, "fetch", "origin", "develop", "main")
+    sha = git(app, "rev-parse", "origin/develop")
+    git(app, "merge-base", "--is-ancestor", "origin/main", sha)
+    if app == "be":
+        git(app, "diff", "--exit-code", "--diff-filter=MDCR", "origin/main", sha,
+            "--", "src/main/resources/db/changelog/changes/patches")
+    return sha
+
+
+def build(app, sha):
+    directory = read("ssh", "altair", "mktemp -d")
+    if not re.fullmatch(r"/tmp/tmp\.[A-Za-z0-9]+", directory):
+        raise RuntimeError("Unexpected workspace path")
+    try:
+        with tempfile.TemporaryFile() as archive:
+            run("git", "-C", repo(app), "archive", sha, stdout=archive)
+            archive.seek(0)
+            run("ssh", "altair", f"cd {directory} && tar xf -", stdin=archive)
+        with (ROOT / "scripts/build-release").open() as script:
+            run("ssh", "altair", f"cd {directory} && bash -s -- {app} {sha}", stdin=script)
+    finally:
+        run("ssh", "altair", f"sudo -n rm -rf -- {directory}")
+
+
+def transfer(image):
+    image_id = read("ssh", "altair", f"sudo -n docker image inspect -f '{{{{.Id}}}}' {image}")
+    if not re.fullmatch("sha256:[0-9a-f]{64}", image_id):
+        raise RuntimeError("Unexpected Docker image ID")
+    export = f"bash -o pipefail -c 'sudo -n docker save {image} | gzip -1'"
+    with subprocess.Popen(["ssh", "altair", export], stdout=subprocess.PIPE) as proc:
+        try:
+            run("ssh", "oci", "docker load", stdin=proc.stdout)
+        finally:
+            proc.stdout.close()
+        if proc.wait():
+            raise RuntimeError("Image export failed")
+    return image_id
+
+
+def guard(app, sha, cancel=False):
+    if git(app, "ls-remote", "origin", "refs/heads/develop").split()[0] != sha:
+        raise RuntimeError("develop advanced during release")
+    api = f"repos/almonium-platform/almonium-{app}/actions"
+    # Never interrupt a running deployment or an operator's manual release.
+    for attempt in range(10):
+        active = []
+        for status in ("queued", "waiting", "pending", "requested", "in_progress"):
+            rows = read("gh", "api", "--paginate", f"{api}/runs?per_page=100&status={status}",
+                        "--jq", ".workflow_runs[] | @json")
+            active.extend(json.loads(line) for line in rows.splitlines())
+        active = [job for job in active if job["event"] in ("push", "workflow_dispatch")]
+        if not active:
+            return
+        for job in active:
+            if not (cancel and job["status"] == "queued" and job["event"] == "push"
+                    and job["head_branch"] == "develop"
+                    and job["path"] == f".github/workflows/{WORKFLOWS[app]}.yaml"):
+                raise RuntimeError(f"Concurrent run {job['html_url']}")
+            git(app, "merge-base", "--is-ancestor", job["head_sha"], sha)
+        if attempt == 0:
+            for job in active:
+                run("gh", "api", "-X", "POST", f"{api}/runs/{job['id']}/cancel")
+        time.sleep(2)
+    raise RuntimeError("Queue did not clear")
+
+
+def vault_args(directory, env):
+    args = []
+    for name, key in [("shared", "SHARED"), (env, "PROD" if env == "prod" else "STAGE")]:
+        line = next(l for l in (ROOT / ".env").read_text().splitlines() if l.startswith(key + "="))
+        password = Path(directory) / key
+        password.write_text(shlex.split(line.split("=", 1)[1])[0])
+        args.extend(["--vault-id", f"almonium_{name}@{password}"])
+    return args
+
+
+def deploy(app, sha, env, image_id):
+    args = ["ansible-playbook", "-i", "inventory/hosts.ini", "-e", "ansible_host=oci",
+            "-e", f"deploy_environment={env}"]
+    with tempfile.TemporaryDirectory() as directory:
+        extra = ["-e", f"release_id={image_id}"]
+        if app == "be":
+            extra += vault_args(directory, env)
+            extra += ["-e", f"release_revision={sha}", "-e", f"deploy_id=direct-{time.time_ns()}"]
+        else:
+            extra += ["-e", f"deploy_image_tag={sha}-{env}"]
+        try:
+            run(*args, *extra, f"playbook-deploy-almonium-{app}.yaml", cwd=ROOT / "ansible")
+        except subprocess.CalledProcessError:
+            if app == "be":
+                run(*args, "playbook-tidy-almonium-be-slots.yaml", cwd=ROOT / "ansible")
+            raise
+    domain = "api.almonium.com/v1/actuator/health" if app == "be" else "almonium.com/"
+    url = "https://" + ("staging." if env == "staging" else "") + domain
+    headers = read("curl", "-fsS", "--max-time", "20", "-D", "-", "-o", "/dev/null", url)
+    if f"x-almonium-revision: {sha}" not in headers.lower().splitlines():
+        raise RuntimeError(f"Revision mismatch at {url}")
+    print(f"{env} {app} live {sha} ({image_id})", flush=True)
+
+
+def promote(app, sha):
+    if app == "be":
+        run("ssh", "altair",
+            "sudo -n docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "
+            "-v almonium-trivy:/root/.cache aquasec/trivy:0.76.0 image --image-src docker "
+            "--no-progress --scanners vuln --pkg-types os --severity CRITICAL,HIGH "
+            f"--ignore-unfixed --exit-code 1 almonium-be:{sha}")
+    images = {}
+    for env in ("staging", "prod"):
+        tag = sha if app == "be" else f"{sha}-{env}"
+        if tag not in images:
+            images[tag] = transfer(f"almonium-{app}:{tag}")
+        guard(app, sha, cancel=env == "staging")
+        deploy(app, sha, env, images[tag])
+    git(app, "push", "origin", f"{sha}:refs/heads/main")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("component", choices=["backend", "frontend", "all"])
+    parser.add_argument("branch", choices=["develop"])
+    options = parser.parse_args()
+    apps = {"backend": ["be"], "frontend": ["fe"], "all": ["be", "fe"]}[options.component]
+    if read("git", "-C", ROOT, "status", "--porcelain"):
+        parser.error("Use a clean infrastructure checkout")
+    lock_path = Path(read("git", "-C", ROOT, "rev-parse", "--absolute-git-dir")) / "direct-release.lock"
+    with lock_path.open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        revisions = {app: target(app) for app in apps}
+        for app, sha in revisions.items():
+            build(app, sha)
+        for app, sha in revisions.items():
+            promote(app, sha)
+
+
+if __name__ == "__main__":
+    main()

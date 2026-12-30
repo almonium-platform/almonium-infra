@@ -8,6 +8,42 @@ plane.
 The server runs Docker services, while Ansible applies configuration and
 GitHub Actions triggers the relevant deployment playbooks.
 
+## Release during an Actions runner outage
+
+From a clean, current infra checkout on the operator machine, run one of these
+commands for an explicitly authorized production release. Check server capacity
+and the Studio queue first. Keep other releases and pushes paused until it finishes.
+
+```sh
+scripts/release all develop
+scripts/release backend develop
+scripts/release frontend develop
+```
+
+The command fetches the pushed develop tips from the adjacent application
+checkouts. Git and the GitHub API must work. No Actions runner, registry token
+or GHCR push is needed. Use Python 3, Git, authenticated gh with Actions write
+and repository push access, curl, Ansible with community.docker and working
+SSH aliases altair and oci. The backend reads the SHARED, STAGE and PROD
+vault passwords from the ignored infra .env on the controller.
+
+Only release trusted code. Altair builds git archives in disposable directories.
+The backend runs Maven verification with Docker access for Testcontainers and
+checks the image with Trivy. The frontend runs lint, unit tests, the production
+dependency audit and staging Playwright smoke tests. It bakes separate bundles
+for staging and production. Images are streamed over SSH to the application host.
+Ansible verifies the Docker image ID, architecture and revision before starting
+the candidate. These images stay local to the hosts and have no GHCR attestations.
+
+Before staging, the command cancels queued develop push deployments through
+the selected commit. It stops on a concurrent manual or running release or a
+changed branch. It checks the public revision after each slot switch, deploys
+the backend before the frontend and fast-forwards each main pointer only after
+production answers. A failure can leave staging ahead or one app already live.
+Check both public revisions before retrying. The usual Ansible route rollback
+still applies. For a later rollback through Actions, choose a known good registry
+image or rebuild the desired commit. A local image ID is not a registry digest.
+
 ## What runs here
 
 | Area | Services |

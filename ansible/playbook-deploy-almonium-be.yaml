@@ -38,6 +38,7 @@
         fail_msg: "deploy_environment must be prod or staging"
 
     - name: Validate backend image coordinate
+      when: release_id is not defined
       ansible.builtin.assert:
         that:
           - (deploy_image_digest | default('')) is match('^sha256:[0-9a-f]{64}$')
@@ -51,7 +52,19 @@
           - (deploy_id | default('')) is match('^[0-9A-Za-z._-]{0,64}$')
         fail_msg: "deploy_id may hold letters, digits, dots, dashes and underscores only"
 
+    - name: Check independently built backend
+      ansible.builtin.include_tasks: tasks/release-image.yaml
+      vars:
+        release_image: "almonium-be:{{ release_revision }}"
+      when: release_id is defined
+
+    - name: Select independently built backend
+      ansible.builtin.set_fact:
+        deploy_image_reference: "almonium-be:{{ release_revision }}"
+      when: release_id is defined
+
     - name: Select backend image reference
+      when: release_id is not defined
       ansible.builtin.set_fact:
         deploy_image_reference: "ghcr.io/almonium-platform/almonium-be@{{ deploy_image_digest }}"
 
@@ -135,6 +148,7 @@
         docker_compose_project_name: "{{ project_name_base }}{{ project_name_suffix }}"
 
     - name: Log in to GitHub Container Registry
+      when: release_id is not defined
       community.docker.docker_login:
         registry: ghcr.io
         username: "{{ deploy_gh_actor }}"
@@ -211,7 +225,7 @@
             route_slot: "{{ deploy_slot }}"
             # the image's own label, so a re-deploy by digest names its commit too
             route_revision: >-
-              {{ ((pull_result.image.Config.Labels | default({}, true))
+              {{ release_revision if release_id is defined else ((pull_result.image.Config.Labels | default({}, true))
                   ['org.opencontainers.image.revision']) | default('') }}
             # the caller's name for this deployment, answered in X-Almonium-Deploy-Id
             route_deploy_id: "{{ deploy_id | default('') }}"
