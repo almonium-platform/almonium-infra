@@ -11,6 +11,13 @@ SHA = "a" * 40
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_transfer_pins_the_config_digest_from_the_export(self):
+        entry = {"Config": "blobs/sha256/" + "b" * 64}
+        self.assertEqual(release["config_id"](json.dumps([entry])), "sha256:" + "b" * 64)
+        for invalid in [[], [entry, entry], [{"Config": "blobs/sha256/bad"}]]:
+            with self.assertRaises(RuntimeError):
+                release["config_id"](json.dumps(invalid))
+
     def test_changed_branch_stops_before_cancellation(self):
         with patch.dict(scope, git=Mock(return_value="b" * 40), read=Mock()):
             with self.assertRaisesRegex(RuntimeError, "advanced"):

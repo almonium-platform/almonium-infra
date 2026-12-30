@@ -55,11 +55,24 @@ def build(app, sha):
         run("ssh", "altair", f"sudo -n rm -rf -- {directory}")
 
 
+def config_id(manifest):
+    # Containerd reports the index ID, while the destination's classic Docker
+    # store identifies an image by its config, which also binds the layer hashes.
+    entries = json.loads(manifest)
+    if len(entries) != 1:
+        raise RuntimeError("Expected a single ARM64 image")
+    config = entries[0]["Config"]
+    match = re.fullmatch(r"blobs/sha256/([0-9a-f]{64})", config)
+    if not match:
+        raise RuntimeError("Unexpected Docker config path")
+    return "sha256:" + match[1]
+
+
 def transfer(image):
-    image_id = read("ssh", "altair", f"sudo -n docker image inspect -f '{{{{.Id}}}}' {image}")
-    if not re.fullmatch("sha256:[0-9a-f]{64}", image_id):
-        raise RuntimeError("Unexpected Docker image ID")
-    export = f"bash -o pipefail -c 'sudo -n docker save {image} | gzip -1'"
+    save = f"sudo -n docker save --platform linux/arm64 {image}"
+    manifest = read("ssh", "altair", f"bash -o pipefail -c '{save} | tar -xOf - manifest.json'")
+    image_id = config_id(manifest)
+    export = f"bash -o pipefail -c '{save} | gzip -1'"
     with subprocess.Popen(["ssh", "altair", export], stdout=subprocess.PIPE) as proc:
         try:
             run("ssh", "oci", "docker load", stdin=proc.stdout)
