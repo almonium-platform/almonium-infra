@@ -26,8 +26,6 @@ services:
       STREAM_KEY: "{{ almonium_env.stream.key }}"
       STREAM_SECRET: "{{ almonium_env.stream.secret }}"
 
-      # Chat with Almo: the same shared key the studio slot already uses.
-      OPENAI_API_KEY: {{ almonium_shared.openai_key | to_json }}
       # The ops spend page reads the organisation's bill; that takes an Admin API key, not a project key.
       OPENAI_ADMIN_KEY: {{ almonium_shared.openai_admin_key | to_json }}
 
