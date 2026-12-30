@@ -926,8 +926,10 @@ meaning a book sentence shows) and its book jobs are limited by them, not by the
 - **Book jobs across a release.** As on the live host, each release starts a book-job worker
   of its own on the reserve and tells the earlier one to take nothing new and finish; at most
   `plans_finishing_max` finish at a time. The newest is the one at work; do not remove an
-  older one. The reserve has no studio disk, so the one plan job that opens a reader's upload
-  (`detect_edition_metadata`) goes to the live host's `asks_live` worker (`LOCAL_PLAN_QUEUE`).
+  older one. The reserve has no Studio disk. Only the main host's batch worker
+  consumes `plans-local` (`LOCAL_PLAN_QUEUE`) for scheduled metadata detection and
+  retries. A reader's first import sends that step to `asks-live` alongside Almo,
+  Daily Read and interactive lookups. The live worker takes no batch queues.
   The book-job worker keeps the live studio's switches (the summary job does nothing where
   `BOOK_SUMMARIES_AUTO` is off); the question worker has them off.
 - **The reserve first.** Both workers set `QUEUE_CONSUMER_PRIORITY`
