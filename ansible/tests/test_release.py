@@ -11,6 +11,12 @@ SHA = "a" * 40
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_stream_checks_both_processes(self):
+        release["stream"](["printf", "archive"], ["grep", "-qx", "archive"])
+        for source, destination in [(["false"], ["true"]), (["true"], ["false"])]:
+            with self.assertRaises(subprocess.CalledProcessError):
+                release["stream"](source, destination)
+
     def test_transfer_pins_the_config_digest_from_the_export(self):
         entry = {"Config": "blobs/sha256/" + "b" * 64}
         self.assertEqual(release["config_id"](json.dumps([entry])), "sha256:" + "b" * 64)

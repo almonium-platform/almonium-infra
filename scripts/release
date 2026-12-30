@@ -40,15 +40,23 @@ def target(app):
     return sha
 
 
+def stream(source, destination):
+    with subprocess.Popen(source, stdout=subprocess.PIPE) as proc:
+        try:
+            run(*destination, stdin=proc.stdout)
+        finally:
+            proc.stdout.close()
+        if proc.wait():
+            raise subprocess.CalledProcessError(proc.returncode, source)
+
+
 def build(app, sha):
     directory = read("ssh", "altair", "mktemp -d")
     if not re.fullmatch(r"/tmp/tmp\.[A-Za-z0-9]+", directory):
         raise RuntimeError("Unexpected workspace path")
     try:
-        with tempfile.TemporaryFile() as archive:
-            run("git", "-C", repo(app), "archive", sha, stdout=archive)
-            archive.seek(0)
-            run("ssh", "altair", f"cd {directory} && tar xf -", stdin=archive)
+        stream(["git", "-C", repo(app), "archive", sha],
+               ["ssh", "altair", f"cd {directory} && tar xf -"])
         with (ROOT / "scripts/build-release").open() as script:
             run("ssh", "altair", f"cd {directory} && bash -s -- {app} {sha}", stdin=script)
     finally:
@@ -73,13 +81,7 @@ def transfer(image):
     manifest = read("ssh", "altair", f"bash -o pipefail -c '{save} | tar -xOf - manifest.json'")
     image_id = config_id(manifest)
     export = f"bash -o pipefail -c '{save} | gzip -1'"
-    with subprocess.Popen(["ssh", "altair", export], stdout=subprocess.PIPE) as proc:
-        try:
-            run("ssh", "oci", "docker load", stdin=proc.stdout)
-        finally:
-            proc.stdout.close()
-        if proc.wait():
-            raise RuntimeError("Image export failed")
+    stream(["ssh", "altair", export], ["ssh", "oci", "docker load"])
     return image_id
 
 
